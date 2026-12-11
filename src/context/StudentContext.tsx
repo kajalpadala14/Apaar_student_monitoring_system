@@ -15,6 +15,7 @@ import {
   findClusterById,
   extractClusterId
 } from '../lib/auth';
+import { getStudentReasonCategory } from '../lib/reasonMatrix';
 
 interface StudentFilterState {
   block: string;
@@ -400,8 +401,8 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (activeFilters.surveyStatus && s.survey_status !== activeFilters.surveyStatus) {
         return false;
       }
-      // Filter by reason
-      if (activeFilters.reason && s.apaar_pending_reason !== activeFilters.reason) {
+      // Filter by reason (supports both recorded reasons and derived categories like all-matched/re-survey)
+      if (activeFilters.reason && getStudentReasonCategory(s) !== activeFilters.reason) {
         return false;
       }
       // Filter by APAAR status ('YES' or 'NO')
@@ -511,14 +512,12 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, [students]);
 
-  // Reason-wise counts from recorded surveys
+  // Reason-wise counts from recorded surveys (including all-matched, generated, re-survey, not-surveyed)
   const reasonCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     filteredStudents.forEach((s) => {
-      if (s.apaar_pending_reason) {
-        const reason = s.apaar_pending_reason.trim();
-        counts[reason] = (counts[reason] || 0) + 1;
-      }
+      const reason = getStudentReasonCategory(s);
+      counts[reason] = (counts[reason] || 0) + 1;
     });
     return counts;
   }, [filteredStudents]);

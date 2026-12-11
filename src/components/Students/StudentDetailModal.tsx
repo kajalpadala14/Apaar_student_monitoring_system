@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Student, SurveyStatus, SURVEY_REASONS } from '../../types/student';
 import { formatDobToDDMMYYYY } from '../../lib/dateFormat';
-import { REASON_NO_PENDING } from '../../lib/reasonMatrix';
 import { useStudents } from '../../context/StudentContext';
 import {
   X,
@@ -272,7 +271,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
       : (documentsAvailable || ''),
     is_aadhaar_provided: isAadhaarProvided,
     is_aadhaar_verified: isAadhaarVerified,
-    apaar_pending_reason: isAllMatchedAndYes ? REASON_NO_PENDING : reason,
+    apaar_pending_reason: isAllMatchedAndYes ? '' : reason,
     other_reason: isAllMatchedAndYes ? '' : (reason === 'Other' || reason === 'अन्य (Other)' ? otherReason : ''),
     remarks: shouldShowRemarks ? remarks : '',
     survey_status: (isAllMatchedAndYes || reason || isAadhaarProvided || documentsAvailable || nameMatchStatus || dobMatchStatus) ? 'SURVEY COMPLETED' : surveyStatus,
@@ -951,7 +950,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                     <div>
                       <span className="font-bold">सभी विवरण सत्यापित एवं मिलान पूर्ण (All Details Matched & Verified)</span>
                       <p className="text-[11px] text-emerald-700 mt-0.5">
-                        स्वतः चयनित कारण: {REASON_NO_PENDING}
+                        नाम, जन्मतिथि, आधार एवं दस्तावेज़ सत्यापित हैं। अपार आईडी लंबित रहने का कोई कारण नहीं है।
                       </p>
                     </div>
                   </div>

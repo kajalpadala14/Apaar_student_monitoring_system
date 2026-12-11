@@ -1,7 +1,7 @@
 import { Student } from '../types/student';
 
 export const REASON_APAAR_GENERATED = 'APAAR ID बन गई है (Generated)';
-export const REASON_NO_PENDING = 'आधार की सभी जानकारी एवं दस्तावेज सही और सत्यापित हैं परंतु APAAR ID जनरेट नहीं हो पा रही है।';
+export const REASON_NO_PENDING = 'सभी विवरण Match एवं सत्यापित हैं (APAAR ID बनना बाकी)';
 export const REASON_RE_SURVEY = 'री-सर्वे आवश्यक (अधूरा डेटा / Re-Survey)';
 export const REASON_NOT_SURVEYED = 'सर्वे लंबित / कारण दर्ज नहीं (Not Surveyed)';
 
