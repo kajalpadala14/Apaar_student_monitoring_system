@@ -1155,125 +1155,6 @@ export const DashboardView: React.FC = () => {
 
       </div>
 
-      {/* 6A. ADMIN CLUSTER-WISE PROGRESS & REPORT */}
-      {isAdmin && (
-        <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
-          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-slate-50 via-white to-blue-50/30">
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 uppercase tracking-wider">
-                  Cluster-wise Report
-                </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  कुल {filteredClusterSummaries.length} संकुल
-                </span>
-              </div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
-                <Layers className="w-4 h-4 text-blue-700" />
-                <span>Cluster-wise Progress & Report (संकुल-वार प्रगति एवं रिपोर्ट)</span>
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                किसी भी संकुल पर क्लिक करके डैशबोर्ड फ़िल्टर करें या पूरी संकुल-वार रिपोर्ट Excel/PDF में डाउनलोड करें।
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={clusterSearch}
-                  onChange={(e) => setClusterSearch(e.target.value)}
-                  placeholder="संकुल / Cluster ID / ब्लॉक खोजें..."
-                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-600 focus:border-blue-600 w-52 sm:w-60"
-                />
-              </div>
-              <button
-                onClick={handlePreviewClusterReportExcel}
-                className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
-                title="संकुल-वार रिपोर्ट एक्सेल (.xlsx) में डाउनलोड करें"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Excel रिपोर्ट</span>
-              </button>
-              <button
-                onClick={handlePreviewClusterReportPDF}
-                className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
-                title="संकुल-वार रिपोर्ट पीडीएफ (.pdf) में डाउनलोड करें"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>PDF रिपोर्ट</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
-            {filteredClusterSummaries.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">
-                कोई संकुल रिकॉर्ड नहीं मिला।
-              </div>
-            ) : (
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold shadow-2xs">
-                  <tr>
-                    <th className="py-2.5 px-3 w-10">क्र.</th>
-                    <th className="py-2.5 px-3.5">Cluster (संकुल)</th>
-                    <th className="py-2.5 px-3">Block</th>
-                    <th className="py-2.5 px-3 text-right">Schools</th>
-                    <th className="py-2.5 px-3 text-right">Total</th>
-                    <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
-                    <th className="py-2.5 px-3 text-right">Done</th>
-                    <th className="py-2.5 px-3 text-right">Pending</th>
-                    <th className="py-2.5 px-3.5 text-right min-w-[120px]">Completion %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredClusterSummaries.map((c, idx) => (
-                    <tr
-                      key={c.clusterName}
-                      onClick={() => handleFilterCluster(c.clusterName)}
-                      className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
-                      title={`Click to filter dashboard by ${c.clusterName}`}
-                    >
-                      <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
-                      <td className="py-2 px-3.5 font-medium text-slate-900 group-hover:text-blue-700">
-                        {c.clusterName}
-                      </td>
-                      <td className="py-2 px-3 text-slate-600">{c.block}</td>
-                      <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{c.schoolsCount}</td>
-                      <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
-                        {c.totalStudents.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
-                        {c.apaarGenerated.toLocaleString('en-IN')}{' '}
-                        <span className="text-[11px] font-normal text-emerald-600">({c.apaarRate}%)</span>
-                      </td>
-                      <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
-                        {c.surveyCompleted.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-2 px-3 text-right font-medium text-amber-700 tabular-nums">
-                        {c.surveyPending.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-2 px-3.5 text-right">
-                        <div className="flex items-center justify-end space-x-2">
-                          <span className="font-semibold text-slate-800 w-10 text-right tabular-nums">{c.completionRate}%</span>
-                          <div className="w-14 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="bg-blue-600 h-1.5 rounded-full"
-                              style={{ width: `${Math.min(c.completionRate, 100)}%` }}
-                            ></div>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* 6B. BLOCK-WISE REASON ANALYSIS MATRIX (User Requested: Dashboard Integration + Reason & Block Download) */}
       <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
         {/* Header */}
@@ -1669,6 +1550,125 @@ export const DashboardView: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* 8. ADMIN CLUSTER-WISE PROGRESS & REPORT (Full List at Bottom) */}
+      {isAdmin && (
+        <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-slate-50 via-white to-blue-50/30">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 uppercase tracking-wider">
+                  Cluster-wise Report
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  कुल {filteredClusterSummaries.length} संकुल
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
+                <Layers className="w-4 h-4 text-blue-700" />
+                <span>Cluster-wise Progress & Report (संकुल-वार प्रगति एवं रिपोर्ट)</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                किसी भी संकुल पर क्लिक करके डैशबोर्ड फ़िल्टर करें या पूरी संकुल-वार रिपोर्ट Excel/PDF में डाउनलोड करें।
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={clusterSearch}
+                  onChange={(e) => setClusterSearch(e.target.value)}
+                  placeholder="संकुल / Cluster ID / ब्लॉक खोजें..."
+                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-600 focus:border-blue-600 w-52 sm:w-60"
+                />
+              </div>
+              <button
+                onClick={handlePreviewClusterReportExcel}
+                className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                title="संकुल-वार रिपोर्ट एक्सेल (.xlsx) में डाउनलोड करें"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Excel रिपोर्ट</span>
+              </button>
+              <button
+                onClick={handlePreviewClusterReportPDF}
+                className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                title="संकुल-वार रिपोर्ट पीडीएफ (.pdf) में डाउनलोड करें"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF रिपोर्ट</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            {filteredClusterSummaries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                कोई संकुल रिकॉर्ड नहीं मिला।
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold">
+                  <tr>
+                    <th className="py-2.5 px-3 w-10">क्र.</th>
+                    <th className="py-2.5 px-3.5">Cluster (संकुल)</th>
+                    <th className="py-2.5 px-3">Block</th>
+                    <th className="py-2.5 px-3 text-right">Schools</th>
+                    <th className="py-2.5 px-3 text-right">Total</th>
+                    <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
+                    <th className="py-2.5 px-3 text-right">Done</th>
+                    <th className="py-2.5 px-3 text-right">Pending</th>
+                    <th className="py-2.5 px-3.5 text-right min-w-[120px]">Completion %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredClusterSummaries.map((c, idx) => (
+                    <tr
+                      key={c.clusterName}
+                      onClick={() => handleFilterCluster(c.clusterName)}
+                      className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
+                      title={`Click to filter dashboard by ${c.clusterName}`}
+                    >
+                      <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                      <td className="py-2 px-3.5 font-medium text-slate-900 group-hover:text-blue-700">
+                        {c.clusterName}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600">{c.block}</td>
+                      <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{c.schoolsCount}</td>
+                      <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                        {c.totalStudents.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
+                        {c.apaarGenerated.toLocaleString('en-IN')}{' '}
+                        <span className="text-[11px] font-normal text-emerald-600">({c.apaarRate}%)</span>
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
+                        {c.surveyCompleted.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-medium text-amber-700 tabular-nums">
+                        {c.surveyPending.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3.5 text-right">
+                        <div className="flex items-center justify-end space-x-2">
+                          <span className="font-semibold text-slate-800 w-10 text-right tabular-nums">{c.completionRate}%</span>
+                          <div className="w-14 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="bg-blue-600 h-1.5 rounded-full"
+                              style={{ width: `${Math.min(c.completionRate, 100)}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Report Preview Modal */}
       <ReportPreviewModal data={previewData} onClose={() => setPreviewData(null)} />
