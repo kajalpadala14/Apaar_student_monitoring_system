@@ -37,7 +37,44 @@ function onOpen() {
     .addItem("⚙️ हेडर की जांच करें (Verify Column Headers)", "verifyHeaders")
     .addSeparator()
     .addItem("⚡ 1-Click: सभी नए सर्वे कॉलम जोड़ें (Auto Add All Survey Columns)", "autoAddSurveyColumns")
+    .addItem("📅 जन्मतिथि (DOB) फॉर्मेट ठीक करें (DD/MM/YYYY)", "fixExistingDobFormats")
     .addToUi();
+}
+
+/**
+ * Date/DOB मान को हमेशा DD/MM/YYYY टेक्स्ट फॉर्मेट में बदलता है
+ */
+function formatDobValue(val) {
+  if (val === null || val === undefined || val === "") return "";
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone() || "Asia/Kolkata", "dd/MM/yyyy");
+  }
+  var raw = String(val).trim();
+  if (!raw) return "";
+
+  var slashMatch = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (slashMatch) {
+    return ("0" + slashMatch[1]).slice(-2) + "/" + ("0" + slashMatch[2]).slice(-2) + "/" + slashMatch[3];
+  }
+
+  var isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/);
+  if (isoMatch) {
+    return ("0" + isoMatch[3]).slice(-2) + "/" + ("0" + isoMatch[2]).slice(-2) + "/" + isoMatch[1];
+  }
+
+  var jsMatch = raw.match(/^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b/);
+  if (jsMatch) {
+    var months = {
+      jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+      jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
+    };
+    var m = months[jsMatch[1].toLowerCase()];
+    if (m) {
+      return ("0" + jsMatch[2]).slice(-2) + "/" + m + "/" + jsMatch[3];
+    }
+  }
+
+  return raw;
 }
 
 /**
@@ -104,7 +141,16 @@ function doGet(e) {
       var reason = String(row[colMap.reason] || "").trim();
       var isApaarGen = colMap.isApaarGenerated !== -1 && colMap.isApaarGenerated !== undefined ? String(row[colMap.isApaarGenerated] || "").trim() : "";
 
+      var studentNameAadhaar = colMap.studentNameAadhaar !== -1 ? String(row[colMap.studentNameAadhaar] || "").trim() : "";
+      var dobMarksheetVal = colMap.dobMarksheet !== -1 ? formatDobValue(row[colMap.dobMarksheet]) : "";
+      var dobAadhaarVal = colMap.dobAadhaar !== -1 ? formatDobValue(row[colMap.dobAadhaar]) : "";
+      var fatherNameVal = colMap.fatherName !== -1 ? String(row[colMap.fatherName] || "").trim() : "";
+      var docsAvailableVal = colMap.documentsAvailable !== -1 ? String(row[colMap.documentsAvailable] || "").trim() : "";
+
       var isCompleted = Boolean(isAadhaarProvided || isAadhaarVerified || reason || isApaarGen);
+      var isIncompleteReSurvey = isCompleted && isApaarGen !== "YES" && !reason &&
+        (!studentNameAadhaar || !dobMarksheetVal || !dobAadhaarVal || !fatherNameVal || !docsAvailableVal);
+      var resolvedSurveyStatus = isIncompleteReSurvey ? "FOLLOW-UP REQUIRED" : (isCompleted ? "SURVEY COMPLETED" : "PENDING");
 
       students.push({
         rowIndex: i + 1, // 1-based sheet row
@@ -121,20 +167,20 @@ function doGet(e) {
         student_pen_number: pen,
         pen_number: pen,
         student_name_marksheet: String(row[colMap.studentName] || "").trim(),
-        student_name_aadhaar: colMap.studentNameAadhaar !== -1 ? String(row[colMap.studentNameAadhaar] || "").trim() : "",
+        student_name_aadhaar: studentNameAadhaar,
         name_match_status: colMap.nameMatchStatus !== -1 ? String(row[colMap.nameMatchStatus] || "").trim() : "",
-        dob_marksheet: colMap.dobMarksheet !== -1 ? String(row[colMap.dobMarksheet] || "").trim() : "",
-        dob_aadhaar: colMap.dobAadhaar !== -1 ? String(row[colMap.dobAadhaar] || "").trim() : "",
+        dob_marksheet: dobMarksheetVal,
+        dob_aadhaar: dobAadhaarVal,
         dob_match_status: colMap.dobMatchStatus !== -1 ? String(row[colMap.dobMatchStatus] || "").trim() : "",
-        father_name: colMap.fatherName !== -1 ? String(row[colMap.fatherName] || "").trim() : "",
+        father_name: fatherNameVal,
         district_name: colMap.districtName !== -1 ? String(row[colMap.districtName] || "").trim() : "",
         student_district: colMap.districtName !== -1 ? String(row[colMap.districtName] || "").trim() : "",
-        documents_available: colMap.documentsAvailable !== -1 ? String(row[colMap.documentsAvailable] || "").trim() : "",
+        documents_available: docsAvailableVal,
         is_aadhaar_provided: isAadhaarProvided,
         is_aadhaar_verified: isAadhaarVerified,
-        is_apaar_generated: colMap.isApaarGenerated !== -1 ? String(row[colMap.isApaarGenerated] || "").trim() : "",
+        is_apaar_generated: isApaarGen,
         apaar_pending_reason: reason,
-        survey_status: isCompleted ? "SURVEY COMPLETED" : "PENDING"
+        survey_status: resolvedSurveyStatus
       });
     }
 
@@ -292,13 +338,17 @@ function doPost(e) {
     var dobM = body.dobMarksheet !== undefined ? body.dobMarksheet : body.dob_marksheet;
     if (dobM !== undefined && dobM !== "") {
       var colIdx = getOrCreateCol("dobMarksheet", "DOB Marksheet");
-      sheet.getRange(targetRow, colIdx).setValue(dobM);
+      var dobMRange = sheet.getRange(targetRow, colIdx);
+      dobMRange.setNumberFormat("@");
+      dobMRange.setValue(formatDobValue(dobM));
     }
 
     var dobA = body.dobAadhaar !== undefined ? body.dobAadhaar : body.dob_aadhaar;
     if (dobA !== undefined && dobA !== "") {
       var colIdx = getOrCreateCol("dobAadhaar", "DOB Aadhaar");
-      sheet.getRange(targetRow, colIdx).setValue(dobA);
+      var dobARange = sheet.getRange(targetRow, colIdx);
+      dobARange.setNumberFormat("@");
+      dobARange.setValue(formatDobValue(dobA));
     }
 
     var dobMatch = body.dobMatchStatus !== undefined ? body.dobMatchStatus : body.dob_match_status;
@@ -467,6 +517,54 @@ function getStats(sheet) {
     apaarGenerated: apaarGenerated,
     completionPercentage: total > 0 ? ((completed / total) * 100).toFixed(1) + "%" : "0%"
   };
+}
+
+/**
+ * शीट में पहले से मौजूद गलत DOB फॉर्मेट (Date object या GMT+0530 टेक्स्ट) को DD/MM/YYYY टेक्स्ट में बदलता है
+ */
+function fixExistingDobFormats() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = SHEET_NAME ? (ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0]) : ss.getSheets()[0];
+  var data = sheet.getDataRange().getValues();
+  if (data.length < 2) return;
+
+  var colMap = getColumnMapping(data[0]);
+  var dobCols = [colMap.dobMarksheet, colMap.dobAadhaar].filter(function(idx) {
+    return idx !== -1 && idx !== undefined;
+  });
+  if (dobCols.length === 0) {
+    SpreadsheetApp.getUi().alert("शीट में DOB Marksheet या DOB Aadhaar कॉलम नहीं मिला।");
+    return;
+  }
+
+  var fixedCount = 0;
+  for (var c = 0; c < dobCols.length; c++) {
+    var colIndex = dobCols[c];
+    var colNum = colIndex + 1;
+    var range = sheet.getRange(2, colNum, data.length - 1, 1);
+    var values = range.getValues();
+    var updated = false;
+
+    for (var r = 0; r < values.length; r++) {
+      var orig = values[r][0];
+      if (orig !== "" && orig !== null && orig !== undefined) {
+        var formatted = formatDobValue(orig);
+        if (formatted !== String(orig)) {
+          values[r][0] = formatted;
+          fixedCount++;
+          updated = true;
+        }
+      }
+    }
+
+    range.setNumberFormat("@");
+    if (updated) {
+      range.setValues(values);
+    }
+  }
+
+  SpreadsheetApp.flush();
+  SpreadsheetApp.getUi().alert("✅ कुल " + fixedCount + " जन्मतिथि (DOB) सेल को DD/MM/YYYY टेक्स्ट फॉर्मेट में ठीक किया गया!");
 }
 
 /**

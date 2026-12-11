@@ -1,4 +1,5 @@
 import { Student } from '../types/student';
+import { formatDobToDDMMYYYY } from './dateFormat';
 
 export const DEFAULT_GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyueMjUUaUDxlA4uvBdGoLU9kZZi8yy_4gxcYyaQzDoVtBFTPZoCEaj2v4BiwfHwXqK/exec';
 
@@ -22,7 +23,33 @@ export async function fetchFromGoogleSheet(customUrl?: string): Promise<Student[
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
     const data = await res.json();
     if (data.success && Array.isArray(data.students)) {
-      return data.students;
+      return data.students.map((s: Student) => {
+        const dobMarksheet = formatDobToDDMMYYYY(s.dob_marksheet);
+        const dobAadhaar = formatDobToDDMMYYYY(s.dob_aadhaar);
+        const hasPendingReason = Boolean(s.apaar_pending_reason?.trim());
+        const isApaarYes = s.is_apaar_generated === 'YES';
+        const isMissingMandatoryDetails =
+          !String(s.student_name_aadhaar || '').trim() ||
+          !dobMarksheet ||
+          !dobAadhaar ||
+          !String(s.father_name || '').trim() ||
+          !String(s.documents_available || '').trim();
+
+        const resolvedStatus =
+          (s.survey_status === 'SURVEY COMPLETED' || s.survey_status === 'RESOLVED') &&
+          !isApaarYes &&
+          !hasPendingReason &&
+          isMissingMandatoryDetails
+            ? 'FOLLOW-UP REQUIRED'
+            : s.survey_status;
+
+        return {
+          ...s,
+          dob_marksheet: dobMarksheet,
+          dob_aadhaar: dobAadhaar,
+          survey_status: resolvedStatus,
+        };
+      });
     }
     return [];
   } catch (err) {
@@ -60,6 +87,18 @@ export async function saveToGoogleSheet(
   if (!url) return false;
 
   try {
+    const normalizedExtra = extraSurveyData
+      ? {
+          ...extraSurveyData,
+          ...(extraSurveyData.dobMarksheet !== undefined
+            ? { dobMarksheet: formatDobToDDMMYYYY(extraSurveyData.dobMarksheet) }
+            : {}),
+          ...(extraSurveyData.dobAadhaar !== undefined
+            ? { dobAadhaar: formatDobToDDMMYYYY(extraSurveyData.dobAadhaar) }
+            : {}),
+        }
+      : {};
+
     const payload = {
       action: 'updateSurvey',
       studentPen,
@@ -68,7 +107,7 @@ export async function saveToGoogleSheet(
       reason,
       rowIndex,
       udiseCode,
-      ...(extraSurveyData || {})
+      ...normalizedExtra
     };
 
     // Google Apps Script requires text/plain or no-cors / standard POST

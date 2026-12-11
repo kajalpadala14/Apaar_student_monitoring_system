@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Student, SurveyStatus, SURVEY_REASONS } from '../../types/student';
+import { formatDobToDDMMYYYY } from '../../lib/dateFormat';
+import { REASON_NO_PENDING } from '../../lib/reasonMatrix';
 import { useStudents } from '../../context/StudentContext';
 import {
   X,
@@ -101,8 +103,8 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
     }
 
     // DOB
-    const initialDobMarksheet = student.dob_marksheet || '';
-    const initialDobAadhaar = student.dob_aadhaar || '';
+    const initialDobMarksheet = formatDobToDDMMYYYY(student.dob_marksheet || '');
+    const initialDobAadhaar = formatDobToDDMMYYYY(student.dob_aadhaar || '');
     setDobMarksheet(initialDobMarksheet);
     setDobAadhaar(initialDobAadhaar);
     if (student.dob_match_status) {
@@ -259,8 +261,8 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
     student_name_marksheet: studentNameMarksheet,
     student_name_aadhaar: isAadhaarProvided === 'NO' ? '' : studentNameAadhaar,
     name_match_status: resolvedNameMatchStatus,
-    dob_marksheet: dobMarksheet,
-    dob_aadhaar: isAadhaarProvided === 'NO' ? '' : dobAadhaar,
+    dob_marksheet: formatDobToDDMMYYYY(dobMarksheet),
+    dob_aadhaar: isAadhaarProvided === 'NO' ? '' : formatDobToDDMMYYYY(dobAadhaar),
     dob_match_status: resolvedDobMatchStatus,
     father_name: fatherName,
     district_name: districtName,
@@ -270,7 +272,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
       : (documentsAvailable || ''),
     is_aadhaar_provided: isAadhaarProvided,
     is_aadhaar_verified: isAadhaarVerified,
-    apaar_pending_reason: isAllMatchedAndYes ? '' : reason,
+    apaar_pending_reason: isAllMatchedAndYes ? REASON_NO_PENDING : reason,
     other_reason: isAllMatchedAndYes ? '' : (reason === 'Other' || reason === 'अन्य (Other)' ? otherReason : ''),
     remarks: shouldShowRemarks ? remarks : '',
     survey_status: (isAllMatchedAndYes || reason || isAadhaarProvided || documentsAvailable || nameMatchStatus || dobMatchStatus) ? 'SURVEY COMPLETED' : surveyStatus,
@@ -949,7 +951,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                     <div>
                       <span className="font-bold">सभी विवरण सत्यापित एवं मिलान पूर्ण (All Details Matched & Verified)</span>
                       <p className="text-[11px] text-emerald-700 mt-0.5">
-                        नाम, जन्मतिथि, आधार एवं दस्तावेज़ सत्यापित हैं। अपार आईडी लंबित रहने का कोई कारण नहीं है।
+                        स्वतः चयनित कारण: {REASON_NO_PENDING}
                       </p>
                     </div>
                   </div>

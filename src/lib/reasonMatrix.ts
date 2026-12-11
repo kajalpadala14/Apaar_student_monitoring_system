@@ -1,7 +1,8 @@
 import { Student } from '../types/student';
 
 export const REASON_APAAR_GENERATED = 'APAAR ID बन गई है (Generated)';
-export const REASON_NO_PENDING = 'कोई लंबित कारण नहीं (सभी विवरण Match / सर्वे पूर्ण)';
+export const REASON_NO_PENDING = 'आधार की सभी जानकारी एवं दस्तावेज सही और सत्यापित हैं परंतु APAAR ID जनरेट नहीं हो पा रही है।';
+export const REASON_RE_SURVEY = 'री-सर्वे आवश्यक (अधूरा डेटा / Re-Survey)';
 export const REASON_NOT_SURVEYED = 'सर्वे लंबित / कारण दर्ज नहीं (Not Surveyed)';
 
 /**
@@ -15,6 +16,9 @@ export function getStudentReasonCategory(student: Student): string {
   }
   if (student.is_apaar_generated === 'YES') {
     return REASON_APAAR_GENERATED;
+  }
+  if (student.survey_status === 'FOLLOW-UP REQUIRED') {
+    return REASON_RE_SURVEY;
   }
   if (student.survey_status === 'SURVEY COMPLETED' || student.survey_status === 'RESOLVED') {
     return REASON_NO_PENDING;

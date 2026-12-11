@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { Student } from '../types/student';
+import { formatDobToDDMMYYYY } from './dateFormat';
 
 /**
  * Export generic data to Excel workbook
@@ -28,8 +29,8 @@ export function formatStudentDetailedRow(s: Student, idx: number) {
     'विद्यार्थी का नाम (मार्कशीट के अनुसार)': s.student_name_marksheet || '',
     'विद्यार्थी का नाम (आधार के अनुसार)': s.student_name_aadhaar || '',
     'Name Match Status (नाम मिलान स्थिति)': s.name_match_status || '',
-    'विद्यार्थी का जन्मतिथि (मार्कशीट के अनुसार)': s.dob_marksheet || '',
-    'विद्यार्थी का जन्मतिथि (आधार के अनुसार)': s.dob_aadhaar || '',
+    'विद्यार्थी का जन्मतिथि (मार्कशीट के अनुसार)': formatDobToDDMMYYYY(s.dob_marksheet),
+    'विद्यार्थी का जन्मतिथि (आधार के अनुसार)': formatDobToDDMMYYYY(s.dob_aadhaar),
     'DOB Match Status (जन्मतिथि मिलान स्थिति)': s.dob_match_status || '',
     'पिता का नाम (Father Name)': s.father_name || '',
     'जिला (District Name)': s.district_name || s.student_district || '',

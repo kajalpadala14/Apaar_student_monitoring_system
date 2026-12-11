@@ -5,6 +5,7 @@ import {
   getStudentReasonCategory,
   REASON_APAAR_GENERATED,
   REASON_NO_PENDING,
+  REASON_RE_SURVEY,
   REASON_NOT_SURVEYED,
 } from './reasonMatrix';
 import { Student } from '../types/student';
@@ -25,10 +26,11 @@ const makeStudent = (overrides: Partial<Student>): Student => ({
 });
 
 describe('reasonMatrix', () => {
-  it('categorizes students with pending reason, APAAR generated, completed without reason, and not surveyed', () => {
+  it('categorizes students with pending reason, APAAR generated, completed without reason, re-survey, and not surveyed', () => {
     expect(getStudentReasonCategory(makeStudent({ apaar_pending_reason: 'अन्य (Other)' }))).toBe('अन्य (Other)');
     expect(getStudentReasonCategory(makeStudent({ is_apaar_generated: 'YES', survey_status: 'SURVEY COMPLETED' }))).toBe(REASON_APAAR_GENERATED);
     expect(getStudentReasonCategory(makeStudent({ is_apaar_generated: 'NO', survey_status: 'SURVEY COMPLETED' }))).toBe(REASON_NO_PENDING);
+    expect(getStudentReasonCategory(makeStudent({ is_apaar_generated: 'NO', survey_status: 'FOLLOW-UP REQUIRED' }))).toBe(REASON_RE_SURVEY);
     expect(getStudentReasonCategory(makeStudent({ survey_status: 'PENDING' }))).toBe(REASON_NOT_SURVEYED);
   });
 
