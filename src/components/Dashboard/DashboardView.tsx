@@ -429,6 +429,37 @@ export const DashboardView: React.FC = () => {
     );
   }, [clusterSummaries, clusterSearch]);
 
+  const clusterTotals = useMemo(() => {
+    const totals = filteredClusterSummaries.reduce(
+      (acc, c) => {
+        acc.schoolsCount += c.schoolsCount;
+        acc.totalStudents += c.totalStudents;
+        acc.apaarGenerated += c.apaarGenerated;
+        acc.surveyCompleted += c.surveyCompleted;
+        acc.surveyPending += c.surveyPending;
+        acc.followUpRequired += c.followUpRequired;
+        return acc;
+      },
+      {
+        schoolsCount: 0,
+        totalStudents: 0,
+        apaarGenerated: 0,
+        surveyCompleted: 0,
+        surveyPending: 0,
+        followUpRequired: 0,
+      }
+    );
+    const apaarRate =
+      totals.totalStudents > 0
+        ? parseFloat(((totals.apaarGenerated / totals.totalStudents) * 100).toFixed(1))
+        : 0;
+    const completionRate =
+      totals.totalStudents > 0
+        ? parseFloat(((totals.surveyCompleted / totals.totalStudents) * 100).toFixed(1))
+        : 0;
+    return { ...totals, apaarRate, completionRate };
+  }, [filteredClusterSummaries]);
+
   const handlePreviewClusterReportExcel = () => {
     const headers = [
       'क्र.',
@@ -1664,6 +1695,32 @@ export const DashboardView: React.FC = () => {
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="bg-slate-100/90 border-t-2 border-slate-300 font-bold text-slate-900 text-xs">
+                    <td colSpan={3} className="py-2.5 px-3.5 text-left">
+                      कुल योग (Grand Total &bull; {filteredClusterSummaries.length} संकुल)
+                    </td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">
+                      {clusterTotals.schoolsCount.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">
+                      {clusterTotals.totalStudents.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-emerald-700 tabular-nums">
+                      {clusterTotals.apaarGenerated.toLocaleString('en-IN')}{' '}
+                      <span className="text-[11px] font-semibold">({clusterTotals.apaarRate}%)</span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-blue-700 tabular-nums">
+                      {clusterTotals.surveyCompleted.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-amber-700 tabular-nums">
+                      {clusterTotals.surveyPending.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right tabular-nums">
+                      {clusterTotals.completionRate}%
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             )}
           </div>
