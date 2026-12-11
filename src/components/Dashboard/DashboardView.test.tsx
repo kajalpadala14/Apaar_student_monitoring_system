@@ -13,6 +13,7 @@ vi.mock('./FilterBar', () => ({
 }));
 
 vi.mock('../../lib/excel', () => ({
+  exportToExcel: vi.fn(),
   exportStudentDetailedReport: vi.fn(),
   exportBlockWiseReasonMatrixReport: vi.fn(),
   exportBlockWiseMultiSheetReport: vi.fn(),
@@ -100,6 +101,9 @@ describe('DashboardView - Block-wise Reason Matrix & Download', () => {
 
     expect(
       screen.getByText('Block-wise Reason Analysis Matrix (ब्लॉक-वार लंबित कारण विश्लेषण)')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Cluster-wise Progress & Report (संकुल-वार प्रगति एवं रिपोर्ट)')
     ).toBeInTheDocument();
     expect(screen.getByText('Excel मैट्रिक्स')).toBeInTheDocument();
     expect(screen.getByText('PDF मैट्रिक्स')).toBeInTheDocument();

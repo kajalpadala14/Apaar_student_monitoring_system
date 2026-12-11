@@ -17,16 +17,19 @@ import {
   FileText,
   Layers,
   Table,
+  Search,
 } from 'lucide-react';
 import { Student } from '../../types/student';
 import { ReportPreviewModal, ReportPreviewData } from '../Reports/ReportPreviewModal';
 import {
+  exportToExcel,
   exportStudentDetailedReport,
   exportBlockWiseReasonMatrixReport,
   exportBlockWiseMultiSheetReport,
 } from '../../lib/excel';
 import { generatePDFReport } from '../../lib/pdf';
 import { buildBlockReasonMatrix, filterStudentsByReasonCategory } from '../../lib/reasonMatrix';
+import { extractClusterId } from '../../lib/auth';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -43,10 +46,12 @@ export const DashboardView: React.FC = () => {
 
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [selectedBlock, setSelectedBlock] = useState<string>('');
+  const [clusterSearch, setClusterSearch] = useState<string>('');
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null);
 
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
   const isClusterUser = currentUser?.role === 'CLUSTER_USER';
+  const isAdmin = currentUser?.role === 'ADMIN';
 
   const distinctBlocks = useMemo(() => {
     const defaultBlocks = ['DANTEWADA', 'GEEDAM', 'KUAKONDA', 'KATEKALYAN'];
@@ -343,6 +348,186 @@ export const DashboardView: React.FC = () => {
 
   const reasonsList = Object.entries(reasonCounts).sort((a, b) => b[1] - a[1]);
   const maxReasonCount = reasonsList.length > 0 ? Math.max(...reasonsList.map(([_, count]) => count)) : 1;
+
+  const handleFilterCluster = (clusterName: string) => {
+    setActiveFilters((prev) => ({ ...prev, sankul: clusterName }));
+  };
+
+  // Cluster-wise summary for Admin Dashboard
+  const clusterSummaries = useMemo(() => {
+    if (!isAdmin) return [];
+    const map = new Map<
+      string,
+      {
+        clusterName: string;
+        clusterId: string;
+        block: string;
+        schools: Set<string>;
+        total: number;
+        completed: number;
+        pending: number;
+        followUp: number;
+        apaarGenerated: number;
+      }
+    >();
+
+    filteredStudents.forEach((s) => {
+      const cName = String(s.sankul_name || (s as any).cluster_name || '').trim() || 'Unassigned';
+      let item = map.get(cName);
+      if (!item) {
+        item = {
+          clusterName: cName,
+          clusterId: extractClusterId(cName),
+          block: (s.block_name || '').toUpperCase().trim(),
+          schools: new Set<string>(),
+          total: 0,
+          completed: 0,
+          pending: 0,
+          followUp: 0,
+          apaarGenerated: 0,
+        };
+        map.set(cName, item);
+      }
+      if (s.udise_code || s.school_name) {
+        item.schools.add(`${s.udise_code}_${s.school_name}`);
+      }
+      item.total++;
+      if (s.survey_status === 'SURVEY COMPLETED' || s.survey_status === 'RESOLVED') item.completed++;
+      else if (s.survey_status === 'PENDING') item.pending++;
+      else if (s.survey_status === 'FOLLOW-UP REQUIRED') item.followUp++;
+
+      if (s.is_apaar_generated === 'YES') {
+        item.apaarGenerated++;
+      }
+    });
+
+    return Array.from(map.values())
+      .map((c) => ({
+        clusterName: c.clusterName,
+        clusterId: c.clusterId,
+        block: c.block,
+        schoolsCount: c.schools.size,
+        totalStudents: c.total,
+        surveyCompleted: c.completed,
+        surveyPending: c.pending,
+        followUpRequired: c.followUp,
+        apaarGenerated: c.apaarGenerated,
+        apaarRate: c.total > 0 ? parseFloat(((c.apaarGenerated / c.total) * 100).toFixed(1)) : 0,
+        completionRate: c.total > 0 ? parseFloat(((c.completed / c.total) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.totalStudents - a.totalStudents);
+  }, [filteredStudents, isAdmin]);
+
+  const filteredClusterSummaries = useMemo(() => {
+    const q = clusterSearch.trim().toLowerCase();
+    if (!q) return clusterSummaries;
+    return clusterSummaries.filter(
+      (c) =>
+        c.clusterName.toLowerCase().includes(q) ||
+        c.clusterId.toLowerCase().includes(q) ||
+        c.block.toLowerCase().includes(q)
+    );
+  }, [clusterSummaries, clusterSearch]);
+
+  const handlePreviewClusterReportExcel = () => {
+    const headers = [
+      'क्र.',
+      'संकुल (Cluster)',
+      'Cluster ID',
+      'ब्लॉक (Block)',
+      'स्कूल संख्या',
+      'कुल छात्र',
+      'APAAR बन गई (YES)',
+      'APAAR %',
+      'सर्वे पूर्ण (Done)',
+      'लंबित (Pending)',
+      'री-सर्वे (Follow-up)',
+      'Completion %',
+    ];
+    const rows = filteredClusterSummaries.map((c, idx) => [
+      idx + 1,
+      c.clusterName,
+      c.clusterId || '-',
+      c.block,
+      c.schoolsCount,
+      c.totalStudents,
+      c.apaarGenerated,
+      `${c.apaarRate}%`,
+      c.surveyCompleted,
+      c.surveyPending,
+      c.followUpRequired,
+      `${c.completionRate}%`,
+    ]);
+    const excelRows = filteredClusterSummaries.map((c, idx) => ({
+      'क्र. (S.No.)': idx + 1,
+      'संकुल का नाम (Cluster)': c.clusterName,
+      'Cluster ID': c.clusterId || '-',
+      'ब्लॉक (Block)': c.block,
+      'स्कूल संख्या (Schools)': c.schoolsCount,
+      'कुल छात्र (Total Students)': c.totalStudents,
+      'APAAR बन गई (YES)': c.apaarGenerated,
+      'APAAR दर (%)': `${c.apaarRate}%`,
+      'सर्वे पूर्ण (Completed)': c.surveyCompleted,
+      'लंबित (Pending)': c.surveyPending,
+      'री-सर्वे (Follow-up)': c.followUpRequired,
+      'सर्वे प्रगति (%)': `${c.completionRate}%`,
+    }));
+
+    setPreviewData({
+      title: `Cluster-wise APAAR Survey Report (${filteredClusterSummaries.length} Clusters)`,
+      format: 'excel',
+      filename: 'Dantewada_Cluster_Wise_APAAR_Report',
+      sheetName: 'Cluster_Summary',
+      headers,
+      rows,
+      totalRecords: filteredClusterSummaries.length,
+      onDownload: () => exportToExcel(excelRows, 'Dantewada_Cluster_Wise_APAAR_Report', 'Cluster_Summary'),
+    });
+  };
+
+  const handlePreviewClusterReportPDF = () => {
+    const headers = [
+      'क्र.',
+      'संकुल (Cluster)',
+      'ब्लॉक',
+      'स्कूल',
+      'कुल छात्र',
+      'APAAR बन गई',
+      'सर्वे पूर्ण',
+      'लंबित',
+      'प्रगति %',
+    ];
+    const rows = filteredClusterSummaries.map((c, idx) => [
+      idx + 1,
+      c.clusterName,
+      c.block,
+      c.schoolsCount,
+      c.totalStudents,
+      `${c.apaarGenerated} (${c.apaarRate}%)`,
+      c.surveyCompleted,
+      c.surveyPending,
+      `${c.completionRate}%`,
+    ]);
+
+    setPreviewData({
+      title: `Cluster-wise APAAR Survey Report (${filteredClusterSummaries.length} Clusters)`,
+      subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+      format: 'pdf',
+      filename: 'Dantewada_Cluster_Wise_APAAR_Report',
+      headers,
+      rows,
+      totalRecords: filteredClusterSummaries.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: 'Cluster-wise APAAR Survey Report (संकुल-वार प्रगति रिपोर्ट)',
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename: 'Dantewada_Cluster_Wise_APAAR_Report',
+          headers,
+          rows,
+          onProgress,
+        }),
+    });
+  };
 
   // Class-wise breakdown for School Users
   const classSummaries = useMemo(() => {
@@ -969,6 +1154,125 @@ export const DashboardView: React.FC = () => {
         </div>
 
       </div>
+
+      {/* 6A. ADMIN CLUSTER-WISE PROGRESS & REPORT */}
+      {isAdmin && (
+        <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-slate-50 via-white to-blue-50/30">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 uppercase tracking-wider">
+                  Cluster-wise Report
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  कुल {filteredClusterSummaries.length} संकुल
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
+                <Layers className="w-4 h-4 text-blue-700" />
+                <span>Cluster-wise Progress & Report (संकुल-वार प्रगति एवं रिपोर्ट)</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                किसी भी संकुल पर क्लिक करके डैशबोर्ड फ़िल्टर करें या पूरी संकुल-वार रिपोर्ट Excel/PDF में डाउनलोड करें।
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={clusterSearch}
+                  onChange={(e) => setClusterSearch(e.target.value)}
+                  placeholder="संकुल / Cluster ID / ब्लॉक खोजें..."
+                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-600 focus:border-blue-600 w-52 sm:w-60"
+                />
+              </div>
+              <button
+                onClick={handlePreviewClusterReportExcel}
+                className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                title="संकुल-वार रिपोर्ट एक्सेल (.xlsx) में डाउनलोड करें"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Excel रिपोर्ट</span>
+              </button>
+              <button
+                onClick={handlePreviewClusterReportPDF}
+                className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                title="संकुल-वार रिपोर्ट पीडीएफ (.pdf) में डाउनलोड करें"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF रिपोर्ट</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
+            {filteredClusterSummaries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                कोई संकुल रिकॉर्ड नहीं मिला।
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold shadow-2xs">
+                  <tr>
+                    <th className="py-2.5 px-3 w-10">क्र.</th>
+                    <th className="py-2.5 px-3.5">Cluster (संकुल)</th>
+                    <th className="py-2.5 px-3">Block</th>
+                    <th className="py-2.5 px-3 text-right">Schools</th>
+                    <th className="py-2.5 px-3 text-right">Total</th>
+                    <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
+                    <th className="py-2.5 px-3 text-right">Done</th>
+                    <th className="py-2.5 px-3 text-right">Pending</th>
+                    <th className="py-2.5 px-3.5 text-right min-w-[120px]">Completion %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredClusterSummaries.map((c, idx) => (
+                    <tr
+                      key={c.clusterName}
+                      onClick={() => handleFilterCluster(c.clusterName)}
+                      className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
+                      title={`Click to filter dashboard by ${c.clusterName}`}
+                    >
+                      <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                      <td className="py-2 px-3.5 font-medium text-slate-900 group-hover:text-blue-700">
+                        {c.clusterName}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600">{c.block}</td>
+                      <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{c.schoolsCount}</td>
+                      <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                        {c.totalStudents.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
+                        {c.apaarGenerated.toLocaleString('en-IN')}{' '}
+                        <span className="text-[11px] font-normal text-emerald-600">({c.apaarRate}%)</span>
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
+                        {c.surveyCompleted.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-medium text-amber-700 tabular-nums">
+                        {c.surveyPending.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3.5 text-right">
+                        <div className="flex items-center justify-end space-x-2">
+                          <span className="font-semibold text-slate-800 w-10 text-right tabular-nums">{c.completionRate}%</span>
+                          <div className="w-14 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="bg-blue-600 h-1.5 rounded-full"
+                              style={{ width: `${Math.min(c.completionRate, 100)}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 6B. BLOCK-WISE REASON ANALYSIS MATRIX (User Requested: Dashboard Integration + Reason & Block Download) */}
       <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
