@@ -26,6 +26,7 @@ import {
   exportBlockWiseMultiSheetReport,
 } from '../../lib/excel';
 import { generatePDFReport } from '../../lib/pdf';
+import { buildBlockReasonMatrix, filterStudentsByReasonCategory } from '../../lib/reasonMatrix';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -60,48 +61,7 @@ export const DashboardView: React.FC = () => {
   }, [filteredStudents]);
 
   const blockReasonMatrix = useMemo(() => {
-    const matrixMap = new Map<string, Record<string, number>>();
-    const blockTotals: Record<string, number> = {};
-    distinctBlocks.forEach((b) => { blockTotals[b] = 0; });
-    let totalCount = 0;
-
-    filteredStudents.forEach((s) => {
-      if (s.apaar_pending_reason && s.apaar_pending_reason.trim()) {
-        const r = s.apaar_pending_reason.trim();
-        const b = (s.block_name || '').toUpperCase().trim();
-        if (!matrixMap.has(r)) {
-          const init: Record<string, number> = {};
-          distinctBlocks.forEach((blk) => { init[blk] = 0; });
-          matrixMap.set(r, init);
-        }
-        const counts = matrixMap.get(r)!;
-        if (b in counts) {
-          counts[b]++;
-        } else {
-          counts[b] = 1;
-        }
-        blockTotals[b] = (blockTotals[b] || 0) + 1;
-        totalCount++;
-      }
-    });
-
-    const rows = Array.from(matrixMap.entries()).map(([reason, counts]) => {
-      const rowTotal = Object.values(counts).reduce((sum, val) => sum + val, 0);
-      const percentage = totalCount > 0 ? ((rowTotal / totalCount) * 100).toFixed(1) : '0';
-      return {
-        reason,
-        counts,
-        total: rowTotal,
-        percentage
-      };
-    }).sort((a, b) => b.total - a.total);
-
-    return {
-      rows,
-      distinctBlocks,
-      blockTotals,
-      totalCount
-    };
+    return buildBlockReasonMatrix(filteredStudents, distinctBlocks);
   }, [filteredStudents, distinctBlocks]);
 
   const formatApaarStatus = (status?: string) => {
@@ -155,11 +115,7 @@ export const DashboardView: React.FC = () => {
   ];
 
   const getReasonStudents = (reasonName: string, blockName: string = '') => {
-    return filteredStudents.filter((s) => {
-      if (reasonName && s.apaar_pending_reason?.trim() !== reasonName.trim()) return false;
-      if (blockName && (s.block_name || '').toUpperCase().trim() !== blockName.toUpperCase().trim()) return false;
-      return !!s.apaar_pending_reason;
-    });
+    return filterStudentsByReasonCategory(filteredStudents, reasonName, blockName);
   };
 
   const handlePreviewReasonDetailsExcel = (reasonName: string, blockName: string = '') => {
