@@ -5,6 +5,8 @@ import {
   clearStoredUser,
   validateAdminCredentials,
   findSchoolByUdise,
+  extractClusterId,
+  findClusterById,
 } from './auth';
 import { CurrentUser, Student } from '../types/student';
 
@@ -121,6 +123,71 @@ describe('auth utilities', () => {
       expect(findSchoolByUdise('', mockStudents)).toBeNull();
       expect(findSchoolByUdise('   ', mockStudents)).toBeNull();
       expect(findSchoolByUdise('22160100101', [])).toBeNull();
+    });
+  });
+
+  describe('extractClusterId & findClusterById', () => {
+    const mockStudents: Student[] = [
+      {
+        id: 'STU-001',
+        block_name: 'DANTEWADA',
+        sankul_name: 'DHURLI(2216220010)',
+        category: 'Primary',
+        school_name: 'PS Dhurli',
+        udise_code: '22162225901',
+        class_name: '3',
+        section: 'A',
+        student_pen_number: 'PEN11111',
+        student_name_marksheet: 'Arun Kadti',
+        survey_status: 'PENDING',
+      },
+      {
+        id: 'STU-002',
+        block_name: 'GEEDAM',
+        sankul_name: 'GODRE',
+        category: 'Middle',
+        school_name: 'MS Godre',
+        udise_code: '22160200202',
+        class_name: '7',
+        section: 'A',
+        student_pen_number: 'PEN22222',
+        student_name_marksheet: 'Meena Patel',
+        survey_status: 'SURVEY COMPLETED',
+      },
+    ];
+
+    it('extracts numeric Cluster ID from sankul name with parentheses', () => {
+      expect(extractClusterId('DHURLI(2216220010)')).toBe('2216220010');
+      expect(extractClusterId('2216220010')).toBe('2216220010');
+      expect(extractClusterId('GODRE')).toBe('');
+      expect(extractClusterId('')).toBe('');
+    });
+
+    it('returns cluster user when matching 10-digit Cluster ID is provided', () => {
+      const user = findClusterById('2216220010', mockStudents);
+      expect(user).not.toBeNull();
+      expect(user?.role).toBe('CLUSTER_USER');
+      expect(user?.clusterId).toBe('2216220010');
+      expect(user?.clusterName).toBe('DHURLI(2216220010)');
+      expect(user?.blockName).toBe('DANTEWADA');
+    });
+
+    it('matches Cluster ID with whitespace trimming and supports cluster name fallback', () => {
+      const byId = findClusterById('  2216220010  ', mockStudents);
+      expect(byId?.clusterName).toBe('DHURLI(2216220010)');
+
+      const byName = findClusterById('godre', mockStudents);
+      expect(byName).not.toBeNull();
+      expect(byName?.role).toBe('CLUSTER_USER');
+      expect(byName?.clusterName).toBe('GODRE');
+      expect(byName?.blockName).toBe('GEEDAM');
+    });
+
+    it('returns null for unknown or empty Cluster ID', () => {
+      expect(findClusterById('9999999999', mockStudents)).toBeNull();
+      expect(findClusterById('', mockStudents)).toBeNull();
+      expect(findClusterById('   ', mockStudents)).toBeNull();
+      expect(findClusterById('2216220010', [])).toBeNull();
     });
   });
 });

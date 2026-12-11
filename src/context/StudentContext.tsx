@@ -11,7 +11,9 @@ import {
   setStoredUser,
   clearStoredUser,
   validateAdminCredentials,
-  findSchoolByUdise
+  findSchoolByUdise,
+  findClusterById,
+  extractClusterId
 } from '../lib/auth';
 
 interface StudentFilterState {
@@ -33,6 +35,7 @@ interface StudentContextType {
   currentUser: CurrentUser | null;
   setCurrentUser: (user: CurrentUser | null) => void;
   loginAsSchool: (udiseCode: string) => Promise<{ success: boolean; school?: CurrentUser; error?: string }>;
+  loginAsCluster: (clusterId: string) => Promise<{ success: boolean; cluster?: CurrentUser; error?: string }>;
   loginAsAdmin: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   activeTab: 'dashboard' | 'students' | 'reports';
@@ -207,6 +210,28 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [loadMasterData]);
 
+  // Ensure master dataset is available before login lookup
+  const ensureMasterDataset = useCallback(async (): Promise<Student[]> => {
+    let dataset = rawStudents;
+
+    if (dataset.length === 0) {
+      try {
+        dataset = await loadMasterData();
+      } catch (fetchErr) {
+        console.warn('Waiting for master data failed:', fetchErr);
+      }
+    }
+
+    if (dataset.length === 0) {
+      dataset = await getCachedStudents();
+      if (dataset.length > 0) {
+        setRawStudents(dataset);
+      }
+    }
+
+    return dataset;
+  }, [rawStudents, loadMasterData]);
+
   // School Login by UDISE Code
   const loginAsSchool = useCallback(
     async (udiseCode: string): Promise<{ success: boolean; school?: CurrentUser; error?: string }> => {
@@ -215,27 +240,7 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return { success: false, error: 'कृपया UDISE कोड दर्ज करें।' };
       }
 
-      // 1. Try finding in current in-memory rawStudents
-      let dataset = rawStudents;
-
-      // 2. If rawStudents is empty (still downloading from Google Sheet), wait for the active fetch!
-      if (dataset.length === 0) {
-        try {
-          dataset = await loadMasterData();
-        } catch (fetchErr) {
-          console.warn('Waiting for master data failed:', fetchErr);
-        }
-      }
-
-      // 3. Fallback to cached IndexedDB if still empty
-      if (dataset.length === 0) {
-        dataset = await getCachedStudents();
-        if (dataset.length > 0) {
-          setRawStudents(dataset);
-        }
-      }
-
-      // 4. Validate UDISE code in dataset
+      const dataset = await ensureMasterDataset();
       const matchedSchool = findSchoolByUdise(cleanCode, dataset);
 
       if (!matchedSchool) {
@@ -250,7 +255,33 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setActiveTab('dashboard');
       return { success: true, school: matchedSchool };
     },
-    [rawStudents, loadMasterData, setCurrentUser]
+    [ensureMasterDataset, setCurrentUser]
+  );
+
+  // Cluster Coordinator Login by Cluster ID
+  const loginAsCluster = useCallback(
+    async (clusterId: string): Promise<{ success: boolean; cluster?: CurrentUser; error?: string }> => {
+      const cleanCode = clusterId.trim();
+      if (!cleanCode) {
+        return { success: false, error: 'कृपया Cluster ID (संकुल कोड) दर्ज करें।' };
+      }
+
+      const dataset = await ensureMasterDataset();
+      const matchedCluster = findClusterById(cleanCode, dataset);
+
+      if (!matchedCluster) {
+        return {
+          success: false,
+          error: `अमान्य Cluster ID (${cleanCode})। यह संकुल कोड मास्टर डेटाबेस में उपलब्ध नहीं है।`,
+        };
+      }
+
+      setCurrentUser(matchedCluster);
+      setActiveFilters(initialFilters);
+      setActiveTab('dashboard');
+      return { success: true, cluster: matchedCluster };
+    },
+    [ensureMasterDataset, setCurrentUser]
   );
 
   // District Admin Login
@@ -311,8 +342,9 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [googleScriptUrl]
   );
 
-  // Role-Based School Data Isolation Layer
+  // Role-Based Data Isolation Layer
   // When currentUser is SCHOOL_USER: ONLY their own school's records are exposed!
+  // When currentUser is CLUSTER_USER: ONLY their own cluster's records are exposed!
   // When currentUser is ADMIN: All district records are accessible.
   // When currentUser is null: Empty array.
   const students = useMemo(() => {
@@ -323,6 +355,18 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return rawStudents.filter((s) => {
         const code = String(s.udise_code || (s as any).udiseCode || '').trim();
         return code === targetUdise;
+      });
+    }
+
+    if (currentUser.role === 'CLUSTER_USER') {
+      const targetClusterId = String(currentUser.clusterId || '').trim();
+      const targetClusterName = String(currentUser.clusterName || '').trim().toLowerCase();
+      return rawStudents.filter((s) => {
+        const rawCluster = String(s.sankul_name || (s as any).cluster_name || '').trim();
+        if (!rawCluster) return false;
+        const rowClusterId = extractClusterId(rawCluster);
+        if (targetClusterId && rowClusterId && rowClusterId === targetClusterId) return true;
+        return Boolean(targetClusterName && rawCluster.toLowerCase() === targetClusterName);
       });
     }
 
@@ -578,6 +622,7 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         currentUser,
         setCurrentUser,
         loginAsSchool,
+        loginAsCluster,
         loginAsAdmin,
         logout,
         activeTab,

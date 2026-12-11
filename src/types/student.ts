@@ -1,6 +1,6 @@
 export type SurveyStatus = 'PENDING' | 'SURVEY COMPLETED' | 'FOLLOW-UP REQUIRED' | 'RESOLVED';
 
-export type UserRole = 'ADMIN' | 'SCHOOL_USER';
+export type UserRole = 'ADMIN' | 'CLUSTER_USER' | 'SCHOOL_USER';
 
 export interface CurrentUser {
   name: string;
@@ -8,6 +8,7 @@ export interface CurrentUser {
   udiseCode?: string;
   schoolName?: string;
   blockName?: string;
+  clusterId?: string;
   clusterName?: string;
 }
 

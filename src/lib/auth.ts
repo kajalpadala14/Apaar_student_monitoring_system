@@ -73,3 +73,45 @@ export function findSchoolByUdise(udiseCode: string, allStudents: Student[]): Cu
     clusterName: match.sankul_name || (match as any).cluster_name || '',
   };
 }
+
+/**
+ * Extract numeric Cluster ID from sankul/cluster string such as "DHURLI(2216220010)"
+ */
+export function extractClusterId(clusterValue: string): string {
+  const clean = String(clusterValue || '').trim();
+  if (!clean) return '';
+  const parenMatch = clean.match(/\((\d+)\)\s*$/);
+  if (parenMatch) return parenMatch[1];
+  if (/^\d+$/.test(clean)) return clean;
+  return '';
+}
+
+/**
+ * Validate Cluster Coordinator by Cluster ID (or exact Cluster Name) in student dataset
+ */
+export function findClusterById(clusterInput: string, allStudents: Student[]): CurrentUser | null {
+  const cleanInput = clusterInput.trim();
+  if (!cleanInput || !allStudents || allStudents.length === 0) return null;
+
+  const lowerInput = cleanInput.toLowerCase();
+
+  const match = allStudents.find((s) => {
+    const rawCluster = String(s.sankul_name || (s as any).cluster_name || '').trim();
+    if (!rawCluster) return false;
+    const extractedId = extractClusterId(rawCluster);
+    return (extractedId && extractedId === cleanInput) || rawCluster.toLowerCase() === lowerInput;
+  });
+
+  if (!match) return null;
+
+  const matchedClusterName = String(match.sankul_name || (match as any).cluster_name || '').trim();
+  const matchedClusterId = extractClusterId(matchedClusterName) || cleanInput;
+
+  return {
+    role: 'CLUSTER_USER',
+    name: matchedClusterName,
+    clusterId: matchedClusterId,
+    clusterName: matchedClusterName,
+    blockName: match.block_name,
+  };
+}

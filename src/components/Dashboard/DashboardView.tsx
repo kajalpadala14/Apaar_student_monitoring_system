@@ -45,6 +45,7 @@ export const DashboardView: React.FC = () => {
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null);
 
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
+  const isClusterUser = currentUser?.role === 'CLUSTER_USER';
 
   const distinctBlocks = useMemo(() => {
     const defaultBlocks = ['DANTEWADA', 'GEEDAM', 'KUAKONDA', 'KATEKALYAN'];
@@ -429,12 +430,20 @@ export const DashboardView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div>
           <h2 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
-            {isSchoolUser ? 'School APAAR Survey Dashboard' : 'District APAAR Survey Dashboard'}
+            {isSchoolUser
+              ? 'School APAAR Survey Dashboard'
+              : isClusterUser
+              ? 'Cluster APAAR Survey Dashboard'
+              : 'District APAAR Survey Dashboard'}
           </h2>
           <p className="text-xs sm:text-sm font-medium text-slate-600 mt-0.5">
             {isSchoolUser ? (
               <span>
                 {currentUser?.schoolName} &bull; <span className="text-slate-500 font-normal">UDISE: {currentUser?.udiseCode}</span>
+              </span>
+            ) : isClusterUser ? (
+              <span>
+                {currentUser?.clusterName} &bull; <span className="text-slate-500 font-normal">Cluster ID: {currentUser?.clusterId}</span>
               </span>
             ) : (
               <span>
@@ -448,7 +457,13 @@ export const DashboardView: React.FC = () => {
           onClick={() => setActiveTab('students')}
           className="inline-flex items-center space-x-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-2xs transition-colors cursor-pointer self-start sm:self-auto shrink-0"
         >
-          <span>{isSchoolUser ? 'View School Students List' : 'View Students Master List'}</span>
+          <span>
+            {isSchoolUser
+              ? 'View School Students List'
+              : isClusterUser
+              ? 'View Cluster Students List'
+              : 'View Students Master List'}
+          </span>
           <ArrowUpRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -473,6 +488,42 @@ export const DashboardView: React.FC = () => {
                 <span>ब्लॉक: <span className="font-medium text-slate-800">{currentUser?.blockName}</span></span>
                 <span>&bull;</span>
                 <span>संकुल: <span className="font-medium text-slate-800">{currentUser?.clusterName}</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 text-xs self-start md:self-auto">
+            <div className="text-left sm:text-right">
+              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">Total Students</span>
+              <span className="font-bold text-slate-900 tabular-nums">{stats.totalStudents}</span>
+            </div>
+            <div className="h-6 w-px bg-slate-200"></div>
+            <div className="text-left sm:text-right">
+              <span className="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold block">Completed</span>
+              <span className="font-bold text-emerald-700 tabular-nums">{stats.completionRate}%</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cluster Coordinator Welcome Context Card */}
+      {isClusterUser && (
+        <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2 flex-wrap">
+                <span className="text-sm font-bold text-slate-900">{currentUser?.clusterName}</span>
+                <span className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold px-1.5 py-0.2 rounded">
+                  Cluster Coordinator
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2.5">
+                <span>Cluster ID: <span className="font-mono font-medium text-slate-800">{currentUser?.clusterId}</span></span>
+                <span>&bull;</span>
+                <span>ब्लॉक: <span className="font-medium text-slate-800">{currentUser?.blockName}</span></span>
               </div>
             </div>
           </div>
@@ -534,7 +585,7 @@ export const DashboardView: React.FC = () => {
           <div>
             <div className="flex items-center justify-between">
               <span className="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate mr-1">
-                {isSchoolUser ? 'School Students' : 'Total Students'}
+                {isSchoolUser ? 'School Students' : isClusterUser ? 'Cluster Students' : 'Total Students'}
               </span>
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50/70 border border-blue-100 text-blue-700 flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -547,7 +598,7 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 pt-1.5 sm:pt-2 border-t border-slate-100 text-[10px] sm:text-xs text-slate-500 flex items-center justify-between">
-            <span className="truncate">{isSchoolUser ? 'School Records' : 'Master Database'}</span>
+            <span className="truncate">{isSchoolUser ? 'School Records' : isClusterUser ? 'Cluster Records' : 'Master Database'}</span>
             <span className="text-[9px] sm:text-[11px] text-slate-400 hidden xs:inline">कुल नामांकित</span>
           </div>
         </div>
@@ -660,7 +711,7 @@ export const DashboardView: React.FC = () => {
               ></div>
             </div>
             <div className="mt-1 flex justify-between text-[9px] sm:text-[11px] text-slate-400">
-              <span className="truncate">{isSchoolUser ? 'School' : 'District'}</span>
+              <span className="truncate">{isSchoolUser ? 'School' : isClusterUser ? 'Cluster' : 'District'}</span>
               <span className="tabular-nums">{stats.surveyCompleted}/{stats.totalStudents}</span>
             </div>
           </div>
@@ -873,7 +924,7 @@ export const DashboardView: React.FC = () => {
                 : 'Click any block row to filter the dashboard.'}
             </span>
             <span className="font-semibold text-slate-700">
-              {isSchoolUser ? `Total: ${stats.totalStudents}` : 'District Total: 9,747'}
+              {isSchoolUser || isClusterUser ? `Total: ${stats.totalStudents}` : 'District Total: 9,747'}
             </span>
           </div>
         </div>

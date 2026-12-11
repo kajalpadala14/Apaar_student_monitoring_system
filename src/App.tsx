@@ -87,6 +87,8 @@ const MainLayout: React.FC = () => {
           <p className="text-[9px] sm:text-[10px] text-slate-400">
             {currentUser.role === 'ADMIN'
               ? 'District Administrator View (Full District Access &bull; 4 Blocks: Dantewada, Geedam, Kuakonda, Katekalyan)'
+              : currentUser.role === 'CLUSTER_USER'
+              ? `Cluster Coordinator View &bull; Cluster ID: ${currentUser.clusterId || ''} &bull; ${currentUser.clusterName || ''}`
               : `School Portal View &bull; UDISE: ${currentUser.udiseCode || ''} &bull; ${currentUser.schoolName || ''}`}
           </p>
         </div>

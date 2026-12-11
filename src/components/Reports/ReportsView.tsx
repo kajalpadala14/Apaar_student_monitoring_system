@@ -31,8 +31,11 @@ import { ReportPreviewModal, ReportPreviewData } from './ReportPreviewModal';
 export const ReportsView: React.FC = () => {
   const { students, filteredStudents, activeFilters, setActiveFilters, resetFilters, currentUser, setActiveTab } = useStudents();
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
+  const isClusterUser = currentUser?.role === 'CLUSTER_USER';
+  const isBlockLocked = isSchoolUser || isClusterUser;
+  const isClusterLocked = isSchoolUser || isClusterUser;
   const [selectedReportView, setSelectedReportView] = useState<'block' | 'school' | 'reason' | 'block_reason' | 'detailed'>(
-    currentUser?.role === 'SCHOOL_USER' ? 'school' : 'block'
+    isSchoolUser || isClusterUser ? 'school' : 'block'
   );
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null);
   const [selectedDetailedReason, setSelectedDetailedReason] = useState<string>('');
@@ -52,16 +55,16 @@ export const ReportsView: React.FC = () => {
 
   // Dynamic filter options
   const blocks = useMemo(() => {
-    if (isSchoolUser && currentUser?.blockName) {
+    if (isBlockLocked && currentUser?.blockName) {
       return [currentUser.blockName.toUpperCase()];
     }
     const set = new Set<string>();
     students.forEach((s) => s.block_name && set.add(s.block_name.toUpperCase()));
     return Array.from(set).sort();
-  }, [students, isSchoolUser, currentUser]);
+  }, [students, isBlockLocked, currentUser]);
 
   const sankuls = useMemo(() => {
-    if (isSchoolUser && currentUser?.clusterName) {
+    if (isClusterLocked && currentUser?.clusterName) {
       return [currentUser.clusterName];
     }
     const set = new Set<string>();
@@ -70,7 +73,7 @@ export const ReportsView: React.FC = () => {
       if (s.sankul_name) set.add(s.sankul_name);
     });
     return Array.from(set).sort();
-  }, [students, activeFilters.block, isSchoolUser, currentUser]);
+  }, [students, activeFilters.block, isClusterLocked, currentUser]);
 
   const schools = useMemo(() => {
     if (isSchoolUser && currentUser?.schoolName) {
@@ -956,14 +959,14 @@ export const ReportsView: React.FC = () => {
           <div>
             <label className="text-[10px] text-slate-500 block mb-0.5">Block</label>
             <select
-              value={isSchoolUser ? currentUser?.blockName || '' : activeFilters.block}
-              disabled={isSchoolUser}
+              value={isBlockLocked ? currentUser?.blockName || '' : activeFilters.block}
+              disabled={isBlockLocked}
               onChange={(e) => setActiveFilters((prev) => ({ ...prev, block: e.target.value, sankul: '', school: '' }))}
               className={`w-full border rounded p-1.5 text-xs ${
-                isSchoolUser ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-slate-50 border-slate-300 text-slate-800'
+                isBlockLocked ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-slate-50 border-slate-300 text-slate-800'
               }`}
             >
-              {isSchoolUser ? (
+              {isBlockLocked ? (
                 <option value={currentUser?.blockName || ''}>{currentUser?.blockName}</option>
               ) : (
                 <>
@@ -977,14 +980,14 @@ export const ReportsView: React.FC = () => {
           <div>
             <label className="text-[10px] text-slate-500 block mb-0.5">Cluster</label>
             <select
-              value={isSchoolUser ? currentUser?.clusterName || '' : activeFilters.sankul}
-              disabled={isSchoolUser}
+              value={isClusterLocked ? currentUser?.clusterName || '' : activeFilters.sankul}
+              disabled={isClusterLocked}
               onChange={(e) => setActiveFilters((prev) => ({ ...prev, sankul: e.target.value, school: '' }))}
               className={`w-full border rounded p-1.5 text-xs ${
-                isSchoolUser ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-slate-50 border-slate-300 text-slate-800'
+                isClusterLocked ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-slate-50 border-slate-300 text-slate-800'
               }`}
             >
-              {isSchoolUser ? (
+              {isClusterLocked ? (
                 <option value={currentUser?.clusterName || ''}>{currentUser?.clusterName}</option>
               ) : (
                 <>
@@ -1061,7 +1064,7 @@ export const ReportsView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         
         {/* Card 1: Block Wise (Admin Only) */}
-        {!isSchoolUser && (
+        {!isBlockLocked && (
           <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs flex flex-col justify-between">
             <div>
               <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded uppercase">
@@ -1176,10 +1179,10 @@ export const ReportsView: React.FC = () => {
                 </label>
                 <select
                   value={selectedDetailedBlock}
-                  disabled={isSchoolUser}
+                  disabled={isBlockLocked}
                   onChange={(e) => setSelectedDetailedBlock(e.target.value)}
                   className={`w-full border rounded p-1.5 text-xs truncate font-medium ${
-                    isSchoolUser
+                    isBlockLocked
                       ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                       : 'bg-white border-amber-300 text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500'
                   }`}
@@ -1260,7 +1263,7 @@ export const ReportsView: React.FC = () => {
         </div>
 
         {/* Card 3C: Block-Wise Reason Matrix Report */}
-        {!isSchoolUser && (
+        {!isBlockLocked && (
           <div className="bg-white border-2 border-indigo-300/80 rounded-lg p-4 shadow-2xs flex flex-col justify-between relative overflow-hidden bg-linear-to-b from-indigo-50/40 to-white">
             <div>
               <div className="flex items-center justify-between">
@@ -1484,7 +1487,7 @@ export const ReportsView: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-lg text-xs">
-            {!isSchoolUser && (
+            {!isBlockLocked && (
               <button
                 onClick={() => setSelectedReportView('block')}
                 className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
@@ -1500,7 +1503,7 @@ export const ReportsView: React.FC = () => {
                 selectedReportView === 'school' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {isSchoolUser ? 'School Summary' : 'Top Schools'}
+              {isSchoolUser ? 'School Summary' : isClusterUser ? 'Cluster Schools' : 'Top Schools'}
             </button>
             <button
               onClick={() => setSelectedReportView('reason')}
@@ -1510,7 +1513,7 @@ export const ReportsView: React.FC = () => {
             >
               Reason Breakdown
             </button>
-            {!isSchoolUser && (
+            {!isBlockLocked && (
               <button
                 onClick={() => setSelectedReportView('block_reason')}
                 className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer flex items-center space-x-1 ${
@@ -1711,7 +1714,7 @@ export const ReportsView: React.FC = () => {
         )}
 
         {/* View 4: Block × Reason Matrix Table */}
-        {selectedReportView === 'block_reason' && !isSchoolUser && (
+        {selectedReportView === 'block_reason' && !isBlockLocked && (
           <div className="space-y-3">
             {/* Header Action Bar */}
             <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-lg p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

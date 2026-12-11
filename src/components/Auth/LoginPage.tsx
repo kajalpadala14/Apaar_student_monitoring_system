@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
 import { useStudents } from '../../context/StudentContext';
-import { School, ShieldCheck, Lock, User, AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { School, Layers, ShieldCheck, Lock, User, AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const { loginAsSchool, loginAsAdmin, rawStudents, loading } = useStudents();
+  const { loginAsSchool, loginAsCluster, loginAsAdmin, rawStudents, loading } = useStudents();
 
-  const [activeTab, setActiveTab] = useState<'school' | 'admin'>('school');
+  const [activeTab, setActiveTab] = useState<'school' | 'cluster' | 'admin'>('school');
 
   // School Login States
   const [udiseCode, setUdiseCode] = useState('');
   const [schoolError, setSchoolError] = useState<string | null>(null);
   const [schoolLoading, setSchoolLoading] = useState(false);
+
+  // Cluster Coordinator Login States
+  const [clusterId, setClusterId] = useState('');
+  const [clusterError, setClusterError] = useState<string | null>(null);
+  const [clusterLoading, setClusterLoading] = useState(false);
 
   // Admin Login States
   const [adminUsername, setAdminUsername] = useState('');
@@ -38,6 +43,29 @@ export const LoginPage: React.FC = () => {
       setSchoolError(err.message || 'लॉगिन में त्रुटि हुई');
     } finally {
       setSchoolLoading(false);
+    }
+  };
+
+  const handleClusterLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClusterError(null);
+
+    const cleanCluster = clusterId.trim();
+    if (!cleanCluster) {
+      setClusterError('कृपया संकुल का Cluster ID दर्ज करें। (Please enter Cluster ID)');
+      return;
+    }
+
+    setClusterLoading(true);
+    try {
+      const res = await loginAsCluster(cleanCluster);
+      if (!res.success) {
+        setClusterError(res.error || 'Invalid Cluster ID');
+      }
+    } catch (err: any) {
+      setClusterError(err.message || 'लॉगिन में त्रुटि हुई');
+    } finally {
+      setClusterLoading(false);
     }
   };
 
@@ -108,22 +136,41 @@ export const LoginPage: React.FC = () => {
           </div>
 
           {/* Role Toggle Tabs */}
-          <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50">
+          <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('school');
                 setSchoolError(null);
+                setClusterError(null);
                 setAdminError(null);
               }}
-              className={`py-3.5 px-4 text-xs font-semibold flex items-center justify-center space-x-2 transition-all cursor-pointer border-b-2 ${
+              className={`py-3 px-2 sm:px-3 text-[11px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer border-b-2 ${
                 activeTab === 'school'
                   ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
               }`}
             >
-              <School className={`w-4 h-4 ${activeTab === 'school' ? 'text-blue-700' : 'text-slate-400'}`} />
-              <span>School Login (स्कूल)</span>
+              <School className={`w-4 h-4 shrink-0 ${activeTab === 'school' ? 'text-blue-700' : 'text-slate-400'}`} />
+              <span className="truncate">School (स्कूल)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('cluster');
+                setSchoolError(null);
+                setClusterError(null);
+                setAdminError(null);
+              }}
+              className={`py-3 px-2 sm:px-3 text-[11px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer border-b-2 ${
+                activeTab === 'cluster'
+                  ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+              }`}
+            >
+              <Layers className={`w-4 h-4 shrink-0 ${activeTab === 'cluster' ? 'text-blue-700' : 'text-slate-400'}`} />
+              <span className="truncate">Cluster (संकुल)</span>
             </button>
 
             <button
@@ -131,16 +178,17 @@ export const LoginPage: React.FC = () => {
               onClick={() => {
                 setActiveTab('admin');
                 setSchoolError(null);
+                setClusterError(null);
                 setAdminError(null);
               }}
-              className={`py-3.5 px-4 text-xs font-semibold flex items-center justify-center space-x-2 transition-all cursor-pointer border-b-2 ${
+              className={`py-3 px-2 sm:px-3 text-[11px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer border-b-2 ${
                 activeTab === 'admin'
                   ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
               }`}
             >
-              <ShieldCheck className={`w-4 h-4 ${activeTab === 'admin' ? 'text-blue-700' : 'text-slate-400'}`} />
-              <span>Admin Login (जिला एडमिन)</span>
+              <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'admin' ? 'text-blue-700' : 'text-slate-400'}`} />
+              <span className="truncate">Admin (एडमिन)</span>
             </button>
           </div>
 
@@ -209,6 +257,69 @@ export const LoginPage: React.FC = () => {
                   )}
                 </button>
 
+              </form>
+            )}
+
+            {/* CLUSTER COORDINATOR LOGIN FORM */}
+            {activeTab === 'cluster' && (
+              <form onSubmit={handleClusterLogin} className="space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="clusterIdInput" className="text-xs font-bold text-slate-700">
+                      Cluster ID (संकुल समन्वयक कोड) <span className="text-rose-500">*</span>
+                    </label>
+                  </div>
+                  <div className="relative">
+                    <Layers className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="clusterIdInput"
+                      type="text"
+                      value={clusterId}
+                      onChange={(e) => setClusterId(e.target.value)}
+                      placeholder="उदा. 2216220010"
+                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
+                      autoFocus
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    पासवर्ड की आवश्यकता नहीं है। सिर्फ अपने संकुल का Cluster ID (जैसे 2216220010) दर्ज करें।
+                  </p>
+                </div>
+
+                {clusterError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-start space-x-2 text-rose-800 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <div>
+                      <p className="font-bold">{clusterError}</p>
+                      <p className="text-[11px] text-rose-600 mt-0.5">
+                        कृपया जांचें कि संकुल कोड सही है और दंतेवाड़ा जिले के मास्टर डेटाबेस में पंजीकृत है।
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={clusterLoading}
+                  className="w-full bg-blue-700 hover:bg-blue-800 disabled:bg-blue-400 text-white font-semibold text-sm py-2.5 px-4 rounded-lg shadow-md transition-colors flex items-center justify-center space-x-2 cursor-pointer"
+                >
+                  {clusterLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>सत्यापित हो रहा है...</span>
+                    </>
+                  ) : loading && rawStudents.length === 0 ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>डेटाबेस लोड हो रहा है...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>संकुल डैशबोर्ड खोलें (Login)</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
               </form>
             )}
 

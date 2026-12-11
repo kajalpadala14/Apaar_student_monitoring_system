@@ -72,6 +72,30 @@ describe('Header component', () => {
     expect(screen.getByText('120')).toBeInTheDocument();
   });
 
+  it('renders Cluster view when logged in as CLUSTER_USER', () => {
+    vi.mocked(StudentContextModule.useStudents).mockReturnValue({
+      currentUser: {
+        name: 'DHURLI(2216220010)',
+        role: 'CLUSTER_USER',
+        clusterId: '2216220010',
+        clusterName: 'DHURLI(2216220010)',
+        blockName: 'DANTEWADA',
+      },
+      stats: {
+        ...baseStats,
+        totalStudents: 245,
+      },
+      logout: vi.fn(),
+    } as any);
+
+    render(<Header />);
+
+    expect(screen.getByText('DHURLI(2216220010)')).toBeInTheDocument();
+    expect(screen.getByText(/Cluster ID: 2216220010/i)).toBeInTheDocument();
+    expect(screen.getByText('Cluster Students')).toBeInTheDocument();
+    expect(screen.getByText('245')).toBeInTheDocument();
+  });
+
   it('calls logout callback when logout button is clicked', () => {
     const logoutMock = vi.fn();
     vi.mocked(StudentContextModule.useStudents).mockReturnValue({

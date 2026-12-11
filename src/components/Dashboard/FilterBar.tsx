@@ -7,10 +7,13 @@ export const FilterBar: React.FC = () => {
   const { students, activeFilters, setActiveFilters, resetFilters, currentUser } = useStudents();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
+  const isClusterUser = currentUser?.role === 'CLUSTER_USER';
+  const isBlockLocked = isSchoolUser || isClusterUser;
+  const isClusterLocked = isSchoolUser || isClusterUser;
 
   // Extract distinct lists dynamically
   const blocks = useMemo(() => {
-    if (isSchoolUser && currentUser?.blockName) {
+    if (isBlockLocked && currentUser?.blockName) {
       return [currentUser.blockName.toUpperCase()];
     }
     const set = new Set<string>();
@@ -18,10 +21,10 @@ export const FilterBar: React.FC = () => {
       if (s.block_name) set.add(s.block_name.toUpperCase());
     });
     return Array.from(set).sort();
-  }, [students, isSchoolUser, currentUser]);
+  }, [students, isBlockLocked, currentUser]);
 
   const sankuls = useMemo(() => {
-    if (isSchoolUser && currentUser?.clusterName) {
+    if (isClusterLocked && currentUser?.clusterName) {
       return [currentUser.clusterName];
     }
     const set = new Set<string>();
@@ -30,7 +33,7 @@ export const FilterBar: React.FC = () => {
       if (s.sankul_name) set.add(s.sankul_name);
     });
     return Array.from(set).sort();
-  }, [students, activeFilters.block, isSchoolUser, currentUser]);
+  }, [students, activeFilters.block, isClusterLocked, currentUser]);
 
   const schools = useMemo(() => {
     if (isSchoolUser && currentUser?.schoolName) {
@@ -63,8 +66,8 @@ export const FilterBar: React.FC = () => {
   }, [students]);
 
   const activeFilterCount = [
-    !isSchoolUser && activeFilters.block,
-    !isSchoolUser && activeFilters.sankul,
+    !isBlockLocked && activeFilters.block,
+    !isClusterLocked && activeFilters.sankul,
     !isSchoolUser && activeFilters.school,
     activeFilters.className,
     activeFilters.surveyStatus,
@@ -79,9 +82,9 @@ export const FilterBar: React.FC = () => {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center space-x-2 text-xs font-semibold text-slate-800 tracking-wide">
           <Filter className="w-3.5 h-3.5 text-blue-700 shrink-0" />
-          <span>{isSchoolUser ? 'School Filters' : 'Dashboard Filters'}</span>
+          <span>{isSchoolUser ? 'School Filters' : isClusterUser ? 'Cluster Filters' : 'Dashboard Filters'}</span>
           <span className="text-[11px] text-slate-400 font-normal hidden xs:inline">
-            ({isSchoolUser ? 'कक्षा, स्थिति व कारण फ़िल्टर' : 'ब्लॉक, संकुल, स्कूल, कक्षा, स्थिति व कारण'})
+            ({isSchoolUser ? 'कक्षा, स्थिति व कारण फ़िल्टर' : isClusterUser ? 'स्कूल, कक्षा, स्थिति व कारण फ़िल्टर' : 'ब्लॉक, संकुल, स्कूल, कक्षा, स्थिति व कारण'})
           </span>
           {isFiltered && (
             <span className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] px-2 py-0.2 rounded-full font-semibold">
@@ -121,16 +124,16 @@ export const FilterBar: React.FC = () => {
             Block (ब्लॉक)
           </label>
           <select
-            value={isSchoolUser ? currentUser?.blockName || '' : activeFilters.block}
-            disabled={isSchoolUser}
+            value={isBlockLocked ? currentUser?.blockName || '' : activeFilters.block}
+            disabled={isBlockLocked}
             onChange={(e) => setActiveFilters((prev) => ({ ...prev, block: e.target.value, sankul: '', school: '' }))}
             className={`w-full h-9 text-xs border rounded-lg px-2.5 transition-colors truncate ${
-              isSchoolUser
+              isBlockLocked
                 ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                 : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-1 focus:ring-blue-600 focus:outline-hidden'
             }`}
           >
-            {isSchoolUser ? (
+            {isBlockLocked ? (
               <option value={currentUser?.blockName || ''}>{currentUser?.blockName || 'Assigned Block'}</option>
             ) : (
               <>
@@ -149,16 +152,16 @@ export const FilterBar: React.FC = () => {
             Cluster (संकुल)
           </label>
           <select
-            value={isSchoolUser ? currentUser?.clusterName || '' : activeFilters.sankul}
-            disabled={isSchoolUser}
+            value={isClusterLocked ? currentUser?.clusterName || '' : activeFilters.sankul}
+            disabled={isClusterLocked}
             onChange={(e) => setActiveFilters((prev) => ({ ...prev, sankul: e.target.value, school: '' }))}
             className={`w-full h-9 text-xs border rounded-lg px-2.5 transition-colors truncate ${
-              isSchoolUser
+              isClusterLocked
                 ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                 : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-1 focus:ring-blue-600 focus:outline-hidden'
             }`}
           >
-            {isSchoolUser ? (
+            {isClusterLocked ? (
               <option value={currentUser?.clusterName || ''}>{currentUser?.clusterName || 'Assigned Cluster'}</option>
             ) : (
               <>

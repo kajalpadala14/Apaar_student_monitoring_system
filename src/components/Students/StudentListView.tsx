@@ -23,19 +23,22 @@ export const StudentListView: React.FC = () => {
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
 
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
+  const isClusterUser = currentUser?.role === 'CLUSTER_USER';
+  const isBlockLocked = isSchoolUser || isClusterUser;
+  const isClusterLocked = isSchoolUser || isClusterUser;
 
   // Dynamic filter options
   const blocks = useMemo(() => {
-    if (isSchoolUser && currentUser?.blockName) {
+    if (isBlockLocked && currentUser?.blockName) {
       return [currentUser.blockName.toUpperCase()];
     }
     const set = new Set<string>();
     students.forEach((s) => s.block_name && set.add(s.block_name.toUpperCase()));
     return Array.from(set).sort();
-  }, [students, isSchoolUser, currentUser]);
+  }, [students, isBlockLocked, currentUser]);
 
   const sankuls = useMemo(() => {
-    if (isSchoolUser && currentUser?.clusterName) {
+    if (isClusterLocked && currentUser?.clusterName) {
       return [currentUser.clusterName];
     }
     const set = new Set<string>();
@@ -44,7 +47,7 @@ export const StudentListView: React.FC = () => {
       if (s.sankul_name) set.add(s.sankul_name);
     });
     return Array.from(set).sort();
-  }, [students, activeFilters.block, isSchoolUser, currentUser]);
+  }, [students, activeFilters.block, isClusterLocked, currentUser]);
 
   const schools = useMemo(() => {
     if (isSchoolUser && currentUser?.schoolName) {
@@ -297,19 +300,19 @@ export const StudentListView: React.FC = () => {
           {/* Block */}
           <div>
             <select
-              value={isSchoolUser ? currentUser?.blockName || '' : activeFilters.block}
-              disabled={isSchoolUser}
+              value={isBlockLocked ? currentUser?.blockName || '' : activeFilters.block}
+              disabled={isBlockLocked}
               onChange={(e) => {
                 setActiveFilters((prev) => ({ ...prev, block: e.target.value, sankul: '', school: '' }));
                 setCurrentPage(1);
               }}
               className={`w-full border rounded-md py-1.5 px-2 text-[11px] ${
-                isSchoolUser
+                isBlockLocked
                   ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                   : 'bg-slate-50 border-slate-300 text-slate-800 focus:bg-white'
               }`}
             >
-              {isSchoolUser ? (
+              {isBlockLocked ? (
                 <option value={currentUser?.blockName || ''}>{currentUser?.blockName}</option>
               ) : (
                 <>
@@ -325,19 +328,19 @@ export const StudentListView: React.FC = () => {
           {/* Sankul */}
           <div>
             <select
-              value={isSchoolUser ? currentUser?.clusterName || '' : activeFilters.sankul}
-              disabled={isSchoolUser}
+              value={isClusterLocked ? currentUser?.clusterName || '' : activeFilters.sankul}
+              disabled={isClusterLocked}
               onChange={(e) => {
                 setActiveFilters((prev) => ({ ...prev, sankul: e.target.value, school: '' }));
                 setCurrentPage(1);
               }}
               className={`w-full border rounded-md py-1.5 px-2 text-[11px] ${
-                isSchoolUser
+                isClusterLocked
                   ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                   : 'bg-slate-50 border-slate-300 text-slate-800 focus:bg-white'
               }`}
             >
-              {isSchoolUser ? (
+              {isClusterLocked ? (
                 <option value={currentUser?.clusterName || ''}>{currentUser?.clusterName}</option>
               ) : (
                 <>
