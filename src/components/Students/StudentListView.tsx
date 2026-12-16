@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { useStudents } from '../../context/StudentContext';
 import { Student } from '../../types/student';
 import { StudentDetailModal } from './StudentDetailModal';
-import { OperatorRemarkModal } from './OperatorRemarkModal';
 import { Search, Filter, RotateCcw, ChevronLeft, ChevronRight, ClipboardCheck, MessageSquarePlus, ArrowUpDown, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
 import { SURVEY_REASONS, SURVEY_STATUS_OPTIONS } from '../../types/student';
 
@@ -17,7 +16,6 @@ export const StudentListView: React.FC = () => {
   } = useStudents();
 
   const [inspectStudent, setInspectStudent] = useState<Student | null>(null);
-  const [operatorRemarkStudent, setOperatorRemarkStudent] = useState<Student | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [sortField, setSortField] = useState<keyof Student>('student_name_marksheet');
@@ -550,7 +548,7 @@ export const StudentListView: React.FC = () => {
                   <div className="pt-0.5">
                     {isOperatorUser ? (
                       <button
-                        onClick={() => setOperatorRemarkStudent(student)}
+                        onClick={() => setInspectStudent(student)}
                         className="w-full bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white font-bold text-xs py-2.5 px-3 rounded-lg transition-all shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer active:scale-[0.99]"
                       >
                         <MessageSquarePlus className="w-4 h-4 text-teal-100" />
@@ -654,13 +652,11 @@ export const StudentListView: React.FC = () => {
                       <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
                         <div className="flex items-center space-x-1.5">
                           <button
-                            onClick={() =>
-                              isOperatorUser ? setOperatorRemarkStudent(student) : setInspectStudent(student)
-                            }
+                            onClick={() => setInspectStudent(student)}
                             className="hover:text-blue-700 hover:underline text-left cursor-pointer"
                             title={
                               isOperatorUser
-                                ? "Click to view student & add operator's remark"
+                                ? "Click to view student (Read-Only) & add operator's remark"
                                 : 'Click to view complete student profile'
                             }
                           >
@@ -731,7 +727,7 @@ export const StudentListView: React.FC = () => {
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         {isOperatorUser ? (
                           <button
-                            onClick={() => setOperatorRemarkStudent(student)}
+                            onClick={() => setInspectStudent(student)}
                             className={`font-semibold text-[11px] px-2.5 py-1 rounded transition-colors border inline-flex items-center space-x-1 cursor-pointer ${
                               student.operator_remark
                                 ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -821,8 +817,8 @@ export const StudentListView: React.FC = () => {
 
       </div>
 
-      {/* Inspect Student Profile & Survey Modal (Non-Operator Roles) */}
-      {!isOperatorUser && inspectStudent && (() => {
+      {/* Inspect Student Profile & Survey Modal (View-Only + Operator Remark for OPERATOR_USER) */}
+      {inspectStudent && (() => {
         const currentIndex = sortedStudents.findIndex((s) => s.id === inspectStudent.id);
         const hasNext = currentIndex !== -1 && currentIndex < sortedStudents.length - 1;
         const hasPrev = currentIndex > 0;
@@ -834,23 +830,6 @@ export const StudentListView: React.FC = () => {
             hasPrev={hasPrev}
             onNext={() => hasNext && setInspectStudent(sortedStudents[currentIndex + 1])}
             onPrev={() => hasPrev && setInspectStudent(sortedStudents[currentIndex - 1])}
-          />
-        );
-      })()}
-
-      {/* Operator's Remark Modal (Operator Role Only) */}
-      {isOperatorUser && operatorRemarkStudent && (() => {
-        const currentIndex = sortedStudents.findIndex((s) => s.id === operatorRemarkStudent.id);
-        const hasNext = currentIndex !== -1 && currentIndex < sortedStudents.length - 1;
-        const hasPrev = currentIndex > 0;
-        return (
-          <OperatorRemarkModal
-            student={operatorRemarkStudent}
-            onClose={() => setOperatorRemarkStudent(null)}
-            hasNext={hasNext}
-            hasPrev={hasPrev}
-            onNext={() => hasNext && setOperatorRemarkStudent(sortedStudents[currentIndex + 1])}
-            onPrev={() => hasPrev && setOperatorRemarkStudent(sortedStudents[currentIndex - 1])}
           />
         );
       })()}

@@ -71,8 +71,8 @@ describe('Operator role in StudentListView & OperatorRemarkModal', () => {
 
     fireEvent.click(opButtons[0]);
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Student Details \(केवल देखने हेतु/i)).toBeInTheDocument();
+    expect(screen.getByText(/View-Only Mode/i)).toBeInTheDocument();
+    expect(screen.getByText(/Student Summary/i)).toBeInTheDocument();
 
     const optionBtn = screen.getByRole('button', { name: /10TH MARKSHEET/i });
     fireEvent.click(optionBtn);

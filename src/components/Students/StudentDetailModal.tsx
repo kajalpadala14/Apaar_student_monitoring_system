@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Student, SurveyStatus, SURVEY_REASONS } from '../../types/student';
+import { Student, SurveyStatus, SURVEY_REASONS, OPERATOR_REMARK_OPTIONS } from '../../types/student';
 import { formatDobToDDMMYYYY } from '../../lib/dateFormat';
 import { useStudents } from '../../context/StudentContext';
 import {
@@ -17,8 +17,40 @@ import {
   Calendar,
   MapPin,
   Files,
-  AlertCircle
+  AlertCircle,
+  MessageSquarePlus,
+  UserCheck
 } from 'lucide-react';
+
+function parseExistingOperatorRemark(rawRemark?: string): {
+  selected: string[];
+  note: string;
+} {
+  if (!rawRemark || !rawRemark.trim()) {
+    return { selected: [], note: '' };
+  }
+
+  const parts = rawRemark
+    .split('|')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const selected: string[] = [];
+  const remainingParts: string[] = [];
+
+  for (const part of parts) {
+    if ((OPERATOR_REMARK_OPTIONS as readonly string[]).includes(part)) {
+      selected.push(part);
+    } else {
+      remainingParts.push(part);
+    }
+  }
+
+  return {
+    selected,
+    note: remainingParts.join(' | '),
+  };
+}
 
 interface StudentDetailModalProps {
   student: Student;
@@ -37,7 +69,8 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
   hasNext = false,
   hasPrev = false,
 }) => {
-  const { updateStudentSurvey, currentUser } = useStudents();
+  const { updateStudentSurvey, updateOperatorRemark, currentUser } = useStudents();
+  const isOperatorMode = currentUser?.role === 'OPERATOR_USER';
 
   // 0. क्या विद्यार्थी की APAAR ID बन गई है? (Gatekeeper Question: 'YES' | 'NO' | null)
   const [isApaarGenerated, setIsApaarGenerated] = useState<'YES' | 'NO' | null>(null);
@@ -71,6 +104,14 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+
+  // Operator Remark states (used only when isOperatorMode is true)
+  const [selectedOperatorOptions, setSelectedOperatorOptions] = useState<string[]>(() =>
+    parseExistingOperatorRemark(student.operator_remark).selected
+  );
+  const [operatorAdditionalNote, setOperatorAdditionalNote] = useState<string>(() =>
+    parseExistingOperatorRemark(student.operator_remark).note
+  );
 
   // Sync state whenever student prop changes
   useEffect(() => {
@@ -159,7 +200,11 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
     );
     setSuccessNotice(null);
     setValidationErrors([]);
-  }, [student.id]);
+
+    const parsedOp = parseExistingOperatorRemark(student.operator_remark);
+    setSelectedOperatorOptions(parsedOp.selected);
+    setOperatorAdditionalNote(parsedOp.note);
+  }, [student.id, student.operator_remark]);
 
   // Auto update Name match status when typing if both are present
   const handleAadhaarNameChange = (val: string) => {
@@ -391,6 +436,52 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
     }
   };
 
+  const toggleOperatorOption = (option: string) => {
+    setSelectedOperatorOptions((prev) =>
+      prev.includes(option) ? prev.filter((item) => item !== option) : [...prev, option]
+    );
+  };
+
+  const handleSaveOperatorRemark = async (autoAdvance = false) => {
+    if (!isOperatorMode) return;
+    const combinedParts = [...selectedOperatorOptions];
+    if (operatorAdditionalNote.trim()) {
+      combinedParts.push(operatorAdditionalNote.trim());
+    }
+
+    if (combinedParts.length === 0) {
+      setValidationErrors(['कृपया कम से कम एक Operator Remark विकल्प चुनें या टिप्पणी दर्ज करें।']);
+      const scrollContainer = document.getElementById('survey-modal-scroll');
+      if (scrollContainer) {
+        scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    setValidationErrors([]);
+    setIsSaving(true);
+    const success = await updateOperatorRemark(student.id, combinedParts.join(' | '));
+    setIsSaving(false);
+
+    if (success) {
+      setSuccessNotice('ऑपरेटर रिमार्क सफलतापूर्वक सहेजा गया! (Operator Remark Saved)');
+      setTimeout(() => {
+        setSuccessNotice(null);
+        if (autoAdvance) {
+          if (onNext) {
+            onNext();
+          } else {
+            onClose();
+          }
+        } else {
+          onClose();
+        }
+      }, 450);
+    } else {
+      setValidationErrors(['ऑपरेटर रिमार्क सहेजने में त्रुटि हुई। कृपया पुनः प्रयास करें।']);
+    }
+  };
+
   return (
     <div 
       className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
@@ -514,6 +605,24 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
             </div>
           </div>
 
+          {isOperatorMode && (
+            <div className="bg-teal-50 border border-teal-300 text-teal-900 px-3.5 py-2.5 rounded-lg flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center space-x-2">
+                <UserCheck className="w-4 h-4 text-teal-700 shrink-0" />
+                <span>
+                  <strong>View-Only Mode (केवल देखने हेतु):</strong> छात्र व सर्वे विवरण केवल देखने के लिए है। नीचे अपना <strong>Operator&apos;s Remark</strong> जोड़ें।
+                </span>
+              </div>
+              <span className="text-[11px] font-mono bg-white border border-teal-200 px-2 py-0.5 rounded shrink-0">
+                ID: {currentUser?.operatorId}
+              </span>
+            </div>
+          )}
+
+          <fieldset
+            disabled={isOperatorMode}
+            className={isOperatorMode ? 'space-y-4 pointer-events-none select-text opacity-95' : 'space-y-4'}
+          >
           {/* PRIMARY QUESTION: क्या विद्यार्थी की APAAR ID बन गई है? */}
           <div className="bg-gradient-to-r from-blue-50 via-indigo-50/50 to-blue-50 border-2 border-blue-300 rounded-xl p-4 sm:p-5 shadow-xs transition-all">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5 pb-2.5 border-b border-blue-200/80">
@@ -1001,6 +1110,68 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
 
           </div>
           )}
+          </fieldset>
+
+          {/* OPERATOR'S REMARK SECTION (Only for OPERATOR_USER) */}
+          {isOperatorMode && (
+            <div className="bg-teal-50/60 border-2 border-teal-300 rounded-xl p-4 sm:p-5 space-y-3 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-teal-200 pb-2.5">
+                <div className="flex items-center space-x-2">
+                  <MessageSquarePlus className="w-4 h-4 text-teal-700 shrink-0" />
+                  <h4 className="text-sm font-bold text-teal-950">
+                    Operator&apos;s Remark (ऑपरेटर रिमार्क) <span className="text-rose-500">*</span>
+                  </h4>
+                </div>
+                <span className="text-[11px] text-teal-800 font-medium">
+                  Operator: <strong>{currentUser?.name}</strong> ({currentUser?.operatorId})
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {OPERATOR_REMARK_OPTIONS.map((option) => {
+                  const isSelected = selectedOperatorOptions.includes(option);
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => toggleOperatorOption(option)}
+                      aria-pressed={isSelected}
+                      className={`text-left px-3 py-2 rounded-lg border text-xs font-semibold transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                        isSelected
+                          ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 hover:border-teal-400'
+                      }`}
+                    >
+                      <span className="leading-snug">{option}</span>
+                      <span
+                        className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                          isSelected
+                            ? 'bg-white text-teal-700 border-white'
+                            : 'bg-slate-50 border-slate-300'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label htmlFor="operatorAdditionalNote" className="block text-xs font-semibold text-slate-700 mb-1">
+                  अतिरिक्त टिप्पणी / नोट (Optional)
+                </label>
+                <textarea
+                  id="operatorAdditionalNote"
+                  rows={2}
+                  value={operatorAdditionalNote}
+                  onChange={(e) => setOperatorAdditionalNote(e.target.value)}
+                  placeholder="यदि कोई अतिरिक्त जानकारी लिखनी हो तो यहाँ दर्ज करें..."
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+                />
+              </div>
+            </div>
+          )}
 
         </div>
 
@@ -1039,6 +1210,32 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
               Close (बंद करें)
             </button>
             
+            {isOperatorMode ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleSaveOperatorRemark(false)}
+                  disabled={isSaving}
+                  className="flex-1 sm:flex-none bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white text-xs font-bold px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-lg shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isSaving ? 'सहेजा जा रहा है...' : 'Save Remark'}</span>
+                </button>
+
+                {hasNext && (
+                  <button
+                    type="button"
+                    onClick={() => handleSaveOperatorRemark(true)}
+                    disabled={isSaving}
+                    className="w-full sm:w-auto bg-teal-900 hover:bg-teal-950 text-white text-xs font-bold px-4 py-2.5 sm:py-2 rounded-lg shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
+                  >
+                    <span>Save &amp; Next</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
             {isApaarGenerated === 'NO' && (
               <>
                 <button
@@ -1075,6 +1272,8 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{isSaving ? 'सहेजा जा रहा है...' : 'पुनः सहेजें (Save APAAR)'}</span>
               </button>
+            )}
+              </>
             )}
           </div>
 
