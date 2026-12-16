@@ -1,6 +1,6 @@
 import React from 'react';
 import { useStudents } from '../context/StudentContext';
-import { ShieldCheck, School, Layers, LogOut } from 'lucide-react';
+import { ShieldCheck, School, Layers, UserCheck, LogOut } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const {
@@ -13,6 +13,7 @@ export const Header: React.FC = () => {
 
   const isAdmin = currentUser.role === 'ADMIN';
   const isClusterUser = currentUser.role === 'CLUSTER_USER';
+  const isOperatorUser = currentUser.role === 'OPERATOR_USER';
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
@@ -62,7 +63,7 @@ export const Header: React.FC = () => {
             <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 sm:px-2.5 py-1 divide-x divide-slate-200 text-xs shrink-0">
               <div className="pr-1.5 sm:pr-3 text-left">
                 <span className="text-[8px] sm:text-[10px] font-medium text-slate-500 uppercase tracking-wider block">
-                  {isAdmin ? 'Total Students' : isClusterUser ? 'Cluster Students' : 'School Students'}
+                  {isAdmin || isOperatorUser ? 'Total Students' : isClusterUser ? 'Cluster Students' : 'School Students'}
                 </span>
                 <span className="font-bold text-slate-900 tabular-nums text-xs sm:text-sm">
                   {stats.totalStudents.toLocaleString('en-IN')}
@@ -109,6 +110,20 @@ export const Header: React.FC = () => {
                     </div>
                     <div className="text-[8px] sm:text-[10px] font-medium text-slate-500 truncate">
                       Cluster ID: {currentUser.clusterId} &bull; {currentUser.blockName}
+                    </div>
+                  </div>
+                </>
+              ) : isOperatorUser ? (
+                <>
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-md bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 border border-teal-100">
+                    <UserCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </div>
+                  <div className="max-w-[120px] xs:max-w-[170px] sm:max-w-[210px]">
+                    <div className="text-[10px] sm:text-xs font-semibold text-slate-900 leading-tight truncate" title={currentUser.name}>
+                      {currentUser.name}
+                    </div>
+                    <div className="text-[8px] sm:text-[10px] font-medium text-teal-700 truncate">
+                      Operator ID: {currentUser.operatorId}
                     </div>
                   </div>
                 </>

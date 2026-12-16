@@ -4,18 +4,22 @@ import { getCachedStudents, saveStudent, bulkSaveStudents, resetDatabaseToInitia
 import {
   getGoogleScriptUrl,
   fetchFromGoogleSheet,
-  saveToGoogleSheet
+  saveToGoogleSheet,
+  fetchOperatorsFromGoogleSheet
 } from '../lib/googleSheets';
 import {
   getStoredUser,
   setStoredUser,
   clearStoredUser,
   validateAdminCredentials,
+  validateOperatorCredentials,
   findSchoolByUdise,
   findClusterById,
-  extractClusterId
+  extractClusterId,
+  OperatorCredential
 } from '../lib/auth';
 import { getStudentReasonCategory } from '../lib/reasonMatrix';
+import { formatDobToDDMMYYYY } from '../lib/dateFormat';
 
 interface StudentFilterState {
   block: string;
@@ -38,6 +42,7 @@ interface StudentContextType {
   loginAsSchool: (udiseCode: string) => Promise<{ success: boolean; school?: CurrentUser; error?: string }>;
   loginAsCluster: (clusterId: string) => Promise<{ success: boolean; cluster?: CurrentUser; error?: string }>;
   loginAsAdmin: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
+  loginAsOperator: (name: string, operatorId: string) => Promise<{ success: boolean; operator?: CurrentUser; error?: string }>;
   logout: () => void;
   activeTab: 'dashboard' | 'students' | 'reports';
   setActiveTab: (tab: 'dashboard' | 'students' | 'reports') => void;
@@ -62,6 +67,7 @@ interface StudentContextType {
   reasonCounts: Record<string, number>;
   recentActivity: Student[];
   updateStudentSurvey: (id: string, surveyData: Partial<Student>) => Promise<boolean>;
+  updateOperatorRemark: (id: string, operatorRemark: string) => Promise<boolean>;
   resetToMasterExcel: () => Promise<void>;
 }
 
@@ -76,7 +82,16 @@ const initialFilters: StudentFilterState = {
   apaarStatus: '',
 };
 
+const OPERATORS_CACHE_KEY = 'apaar_dantewada_operators_cache';
+
 const StudentContext = createContext<StudentContextType | undefined>(undefined);
+
+const normalizeStudentDobs = (list: Student[]): Student[] =>
+  list.map((s) => ({
+    ...s,
+    dob_marksheet: formatDobToDDMMYYYY(s.dob_marksheet),
+    dob_aadhaar: formatDobToDDMMYYYY(s.dob_aadhaar),
+  }));
 
 export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Master raw dataset (all 9,747 Dantewada students from Google Sheet / Cache)
@@ -86,6 +101,14 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Authenticated user session (persisted in sessionStorage & localStorage)
   const [currentUser, setCurrentUserState] = useState<CurrentUser | null>(() => getStoredUser());
+  const [operators, setOperators] = useState<OperatorCredential[]>(() => {
+    try {
+      const cached = localStorage.getItem(OPERATORS_CACHE_KEY);
+      return cached ? (JSON.parse(cached) as OperatorCredential[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [activeTab, setActiveTab] = useState<'dashboard' | 'students' | 'reports'>('dashboard');
   const [activeFilters, setActiveFilters] = useState<StudentFilterState>(initialFilters);
@@ -158,7 +181,7 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const cached = await getCachedStudents();
         if (isMounted && cached && cached.length > 0) {
           console.log(`Instant startup: Loaded ${cached.length} students from local cache.`);
-          setRawStudents(cached);
+          setRawStudents(normalizeStudentDobs(cached));
           setLoading(false);
           hasData = true;
         }
@@ -175,10 +198,11 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const list = Array.isArray(data) ? data : (data.students || []);
             if (isMounted && list.length > 0) {
               console.log(`Blazing fast CDN preload: Loaded ${list.length} students.`);
-              setRawStudents(list);
+              const normalizedList = normalizeStudentDobs(list);
+              setRawStudents(normalizedList);
               setLoading(false);
               hasData = true;
-              bulkSaveStudents(list).catch(console.warn);
+              bulkSaveStudents(normalizedList).catch(console.warn);
             }
           }
         } catch (cdnErr) {
@@ -186,7 +210,20 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
 
-      // 3. Background live sync from Google Sheet (updates any newly edited surveys)
+      // 3. Background live sync from Google Sheet (updates any newly edited surveys & operators)
+      fetchOperatorsFromGoogleSheet()
+        .then((ops) => {
+          if (isMounted && ops.length > 0) {
+            setOperators(ops);
+            try {
+              localStorage.setItem(OPERATORS_CACHE_KEY, JSON.stringify(ops));
+            } catch {
+              // ignore storage quota errors
+            }
+          }
+        })
+        .catch(console.warn);
+
       try {
         const liveData = await loadMasterData();
         if (isMounted && liveData.length > 0) {
@@ -307,6 +344,46 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { success: true };
     },
     [setCurrentUser]
+  );
+
+  // Operator Login by Name and Operator ID (validated against Google Sheet "Operators" tab)
+  const loginAsOperator = useCallback(
+    async (name: string, operatorId: string): Promise<{ success: boolean; operator?: CurrentUser; error?: string }> => {
+      const cleanName = name.trim();
+      const cleanId = operatorId.trim();
+      if (!cleanName || !cleanId) {
+        return {
+          success: false,
+          error: 'कृपया ऑपरेटर का नाम और ऑपरेटर आईडी दोनों दर्ज करें।',
+        };
+      }
+
+      let activeOperators = operators;
+      const liveOperators = await fetchOperatorsFromGoogleSheet();
+      if (liveOperators.length > 0) {
+        activeOperators = liveOperators;
+        setOperators(liveOperators);
+        try {
+          localStorage.setItem(OPERATORS_CACHE_KEY, JSON.stringify(liveOperators));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
+      const matchedOperator = validateOperatorCredentials(cleanName, cleanId, activeOperators);
+      if (!matchedOperator) {
+        return {
+          success: false,
+          error: 'अमान्य ऑपरेटर नाम या आईडी (Invalid Operator Name or ID)। कृपया Google Sheet की Operators सूची में अपना नाम व ID जांचें।',
+        };
+      }
+
+      setCurrentUser(matchedOperator);
+      setActiveFilters(initialFilters);
+      setActiveTab('students');
+      return { success: true, operator: matchedOperator };
+    },
+    [operators, setCurrentUser]
   );
 
   // Logout & Clear Session
@@ -537,6 +614,12 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const existing = rawStudents.find((s) => s.id === id);
         if (!existing) return false;
 
+        // Security Check: Operators can only add operator remarks, not modify main survey data
+        if (currentUser?.role === 'OPERATOR_USER') {
+          console.error('Security Violation: Operator attempted to edit student survey fields!');
+          return false;
+        }
+
         // Security Check: If school user, ensure student belongs to their UDISE code!
         if (currentUser?.role === 'SCHOOL_USER') {
           const userUdise = String(currentUser.udiseCode || '').trim();
@@ -597,6 +680,63 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [rawStudents, currentUser, googleScriptUrl]
   );
 
+  // Update only Operator's Remark (for OPERATOR_USER)
+  const updateOperatorRemark = useCallback(
+    async (id: string, operatorRemark: string): Promise<boolean> => {
+      try {
+        if (currentUser?.role !== 'OPERATOR_USER') {
+          console.error('Security Violation: Non-operator attempted to save operator remark!');
+          return false;
+        }
+
+        const existing = rawStudents.find((s) => s.id === id);
+        if (!existing) return false;
+
+        const nowIso = new Date().toISOString();
+        const updatedStudent: Student = {
+          ...existing,
+          operator_remark: operatorRemark.trim(),
+          operator_name: currentUser.name,
+          operator_id: currentUser.operatorId || '',
+          operator_remark_date: nowIso,
+          updated_at: nowIso,
+        };
+
+        // 1. Save to local IndexedDB
+        await saveStudent(updatedStudent);
+
+        // 2. Sync to Google Sheets if configured
+        const targetUrl = googleScriptUrl || getGoogleScriptUrl();
+        if (targetUrl) {
+          saveToGoogleSheet(
+            updatedStudent.student_pen_number || updatedStudent.pen_number || '',
+            updatedStudent.is_aadhaar_provided || '',
+            updatedStudent.is_aadhaar_verified || '',
+            updatedStudent.apaar_pending_reason || '',
+            (updatedStudent as any).rowIndex,
+            targetUrl,
+            updatedStudent.udise_code,
+            {
+              operatorRemark: updatedStudent.operator_remark,
+              operatorName: updatedStudent.operator_name,
+              operatorId: updatedStudent.operator_id,
+              operatorRemarkDate: updatedStudent.operator_remark_date,
+            }
+          ).catch((err) => console.warn('Google Sheet background sync warning:', err));
+        }
+
+        // 3. Update React state in rawStudents
+        setRawStudents((prev) => prev.map((s) => (s.id === id ? updatedStudent : s)));
+
+        return true;
+      } catch (err) {
+        console.error('Failed to update operator remark:', err);
+        return false;
+      }
+    },
+    [rawStudents, currentUser, googleScriptUrl]
+  );
+
   // Reset database back to master dataset
   const resetToMasterExcel = useCallback(async () => {
     setLoading(true);
@@ -623,6 +763,7 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         loginAsSchool,
         loginAsCluster,
         loginAsAdmin,
+        loginAsOperator,
         logout,
         activeTab,
         setActiveTab,
@@ -637,6 +778,7 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         reasonCounts,
         recentActivity,
         updateStudentSurvey,
+        updateOperatorRemark,
         resetToMasterExcel,
       }}
     >

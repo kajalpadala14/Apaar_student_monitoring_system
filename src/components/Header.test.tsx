@@ -96,6 +96,24 @@ describe('Header component', () => {
     expect(screen.getByText('245')).toBeInTheDocument();
   });
 
+  it('renders Operator view when logged in as OPERATOR_USER', () => {
+    vi.mocked(StudentContextModule.useStudents).mockReturnValue({
+      currentUser: {
+        name: 'Operator 1',
+        role: 'OPERATOR_USER',
+        operatorId: 'OP001',
+      },
+      stats: baseStats,
+      logout: vi.fn(),
+    } as any);
+
+    render(<Header />);
+
+    expect(screen.getByText('Operator 1')).toBeInTheDocument();
+    expect(screen.getByText(/Operator ID: OP001/i)).toBeInTheDocument();
+    expect(screen.getByText('Total Students')).toBeInTheDocument();
+  });
+
   it('calls logout callback when logout button is clicked', () => {
     const logoutMock = vi.fn();
     vi.mocked(StudentContextModule.useStudents).mockReturnValue({

@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useStudents } from '../../context/StudentContext';
-import { School, Layers, ShieldCheck, Lock, User, AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { School, Layers, ShieldCheck, Lock, User, UserCheck, IdCard, AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const { loginAsSchool, loginAsCluster, loginAsAdmin, rawStudents, loading } = useStudents();
+  const { loginAsSchool, loginAsCluster, loginAsAdmin, loginAsOperator, rawStudents, loading } = useStudents();
 
-  const [activeTab, setActiveTab] = useState<'school' | 'cluster' | 'admin'>('school');
+  const [activeTab, setActiveTab] = useState<'school' | 'cluster' | 'operator' | 'admin'>('school');
 
   // School Login States
   const [udiseCode, setUdiseCode] = useState('');
@@ -22,6 +22,12 @@ export const LoginPage: React.FC = () => {
   const [adminPassword, setAdminPassword] = useState('');
   const [adminError, setAdminError] = useState<string | null>(null);
   const [adminLoading, setAdminLoading] = useState(false);
+
+  // Operator Login States
+  const [operatorName, setOperatorName] = useState('');
+  const [operatorId, setOperatorId] = useState('');
+  const [operatorError, setOperatorError] = useState<string | null>(null);
+  const [operatorLoading, setOperatorLoading] = useState(false);
 
   const handleSchoolLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +97,28 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const handleOperatorLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOperatorError(null);
+
+    if (!operatorName.trim() || !operatorId.trim()) {
+      setOperatorError('कृपया ऑपरेटर का नाम और ऑपरेटर आईडी दोनों दर्ज करें।');
+      return;
+    }
+
+    setOperatorLoading(true);
+    try {
+      const res = await loginAsOperator(operatorName.trim(), operatorId.trim());
+      if (!res.success) {
+        setOperatorError(res.error || 'Invalid Operator credentials');
+      }
+    } catch (err: any) {
+      setOperatorError(err.message || 'लॉगिन में त्रुटि हुई');
+    } finally {
+      setOperatorLoading(false);
+    }
+  };
+
 
   return (
     <div className="min-h-screen bg-linear-to-b from-slate-100 to-slate-200 flex flex-col justify-between text-slate-800">
@@ -136,23 +164,24 @@ export const LoginPage: React.FC = () => {
           </div>
 
           {/* Role Toggle Tabs */}
-          <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50">
+          <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('school');
                 setSchoolError(null);
                 setClusterError(null);
+                setOperatorError(null);
                 setAdminError(null);
               }}
-              className={`py-3 px-2 sm:px-3 text-[11px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer border-b-2 ${
+              className={`py-3 px-1.5 sm:px-2 text-[10px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all cursor-pointer border-b-2 ${
                 activeTab === 'school'
                   ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
               }`}
             >
               <School className={`w-4 h-4 shrink-0 ${activeTab === 'school' ? 'text-blue-700' : 'text-slate-400'}`} />
-              <span className="truncate">School (स्कूल)</span>
+              <span className="truncate">School</span>
             </button>
 
             <button
@@ -161,16 +190,36 @@ export const LoginPage: React.FC = () => {
                 setActiveTab('cluster');
                 setSchoolError(null);
                 setClusterError(null);
+                setOperatorError(null);
                 setAdminError(null);
               }}
-              className={`py-3 px-2 sm:px-3 text-[11px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer border-b-2 ${
+              className={`py-3 px-1.5 sm:px-2 text-[10px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all cursor-pointer border-b-2 ${
                 activeTab === 'cluster'
                   ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
               }`}
             >
               <Layers className={`w-4 h-4 shrink-0 ${activeTab === 'cluster' ? 'text-blue-700' : 'text-slate-400'}`} />
-              <span className="truncate">Cluster (संकुल)</span>
+              <span className="truncate">Cluster</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('operator');
+                setSchoolError(null);
+                setClusterError(null);
+                setOperatorError(null);
+                setAdminError(null);
+              }}
+              className={`py-3 px-1.5 sm:px-2 text-[10px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all cursor-pointer border-b-2 ${
+                activeTab === 'operator'
+                  ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
+                  : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+              }`}
+            >
+              <UserCheck className={`w-4 h-4 shrink-0 ${activeTab === 'operator' ? 'text-blue-700' : 'text-slate-400'}`} />
+              <span className="truncate">Operator</span>
             </button>
 
             <button
@@ -179,16 +228,17 @@ export const LoginPage: React.FC = () => {
                 setActiveTab('admin');
                 setSchoolError(null);
                 setClusterError(null);
+                setOperatorError(null);
                 setAdminError(null);
               }}
-              className={`py-3 px-2 sm:px-3 text-[11px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer border-b-2 ${
+              className={`py-3 px-1.5 sm:px-2 text-[10px] sm:text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-all cursor-pointer border-b-2 ${
                 activeTab === 'admin'
                   ? 'border-blue-700 text-blue-800 bg-white shadow-xs'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
               }`}
             >
               <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'admin' ? 'text-blue-700' : 'text-slate-400'}`} />
-              <span className="truncate">Admin (एडमिन)</span>
+              <span className="truncate">Admin</span>
             </button>
           </div>
 
@@ -316,6 +366,79 @@ export const LoginPage: React.FC = () => {
                   ) : (
                     <>
                       <span>संकुल डैशबोर्ड खोलें (Login)</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {/* OPERATOR LOGIN FORM */}
+            {activeTab === 'operator' && (
+              <form onSubmit={handleOperatorLogin} className="space-y-4">
+                <div>
+                  <label htmlFor="operatorNameInput" className="text-xs font-bold text-slate-700 mb-1 block">
+                    Operator Name (ऑपरेटर का नाम) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="operatorNameInput"
+                      type="text"
+                      value={operatorName}
+                      onChange={(e) => setOperatorName(e.target.value)}
+                      placeholder="अपना पूरा नाम लिखें"
+                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="operatorIdInput" className="text-xs font-bold text-slate-700 mb-1 block">
+                    Operator ID (ऑपरेटर आईडी) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <IdCard className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="operatorIdInput"
+                      type="text"
+                      value={operatorId}
+                      onChange={(e) => setOperatorId(e.target.value)}
+                      placeholder="उदा. OP001"
+                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    केवल अधिकृत ऑपरेटर नाम और आईडी से लॉगिन करें। ऑपरेटर केवल छात्र विवरण देख सकते हैं और अपना रिमार्क जोड़ सकते हैं।
+                  </p>
+                </div>
+
+                {operatorError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-start space-x-2 text-rose-800 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <div>
+                      <p className="font-bold">{operatorError}</p>
+                      <p className="text-[11px] text-rose-600 mt-0.5">
+                        कृपया अपना सही ऑपरेटर नाम व आईडी दर्ज करें।
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={operatorLoading}
+                  className="w-full bg-teal-700 hover:bg-teal-800 disabled:bg-teal-400 text-white font-semibold text-sm py-2.5 px-4 rounded-lg shadow-md transition-colors flex items-center justify-center space-x-2 cursor-pointer"
+                >
+                  {operatorLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>सत्यापित हो रहा है...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>ऑपरेटर पोर्टल खोलें (Login)</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}

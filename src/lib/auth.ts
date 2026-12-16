@@ -115,3 +115,46 @@ export function findClusterById(clusterInput: string, allStudents: Student[]): C
     blockName: match.block_name,
   };
 }
+
+export interface OperatorCredential {
+  id: string;
+  name: string;
+}
+
+/**
+ * Authorized Operator credentials (Name + Operator ID).
+ * Update this list with the official operator names and IDs.
+ */
+export const AUTHORIZED_OPERATORS: OperatorCredential[] = [
+  { id: 'OP001', name: 'Operator 1' },
+];
+
+/**
+ * Validate Operator credentials by Name and Operator ID against Google Sheet list (or fallback list)
+ */
+export function validateOperatorCredentials(
+  name: string,
+  operatorId: string,
+  operatorsList?: OperatorCredential[]
+): CurrentUser | null {
+  const cleanName = name.trim();
+  const cleanId = operatorId.trim();
+  if (!cleanName || !cleanId) return null;
+
+  const sourceList =
+    operatorsList && operatorsList.length > 0 ? operatorsList : AUTHORIZED_OPERATORS;
+
+  const match = sourceList.find(
+    (op) =>
+      op.id.trim().toLowerCase() === cleanId.toLowerCase() &&
+      op.name.trim().toLowerCase() === cleanName.toLowerCase()
+  );
+
+  if (!match) return null;
+
+  return {
+    role: 'OPERATOR_USER',
+    name: match.name.trim(),
+    operatorId: match.id.trim(),
+  };
+}

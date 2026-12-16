@@ -46,24 +46,55 @@ function onOpen() {
  */
 function formatDobValue(val) {
   if (val === null || val === undefined || val === "") return "";
+  var tz = Session.getScriptTimeZone() || "Asia/Kolkata";
   if (val instanceof Date) {
-    return Utilities.formatDate(val, Session.getScriptTimeZone() || "Asia/Kolkata", "dd/MM/yyyy");
+    return Utilities.formatDate(val, tz, "dd/MM/yyyy");
+  }
+  if (typeof val === "number" && val >= 10000 && val <= 80000) {
+    var serialDate = new Date(Date.UTC(1899, 11, 30) + Math.floor(val) * 86400000);
+    return Utilities.formatDate(serialDate, "UTC", "dd/MM/yyyy");
   }
   var raw = String(val).trim();
   if (!raw) return "";
 
-  var slashMatch = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (slashMatch) {
-    return ("0" + slashMatch[1]).slice(-2) + "/" + ("0" + slashMatch[2]).slice(-2) + "/" + slashMatch[3];
+  if (/^\d{5}(?:\.\d+)?$/.test(raw)) {
+    var serial = Number(raw);
+    if (serial >= 10000 && serial <= 80000) {
+      var serialDateStr = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+      return Utilities.formatDate(serialDateStr, "UTC", "dd/MM/yyyy");
+    }
   }
 
-  var isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/);
+  var slashMatch = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s.*)?$/);
+  if (slashMatch) {
+    var first = Number(slashMatch[1]);
+    var second = Number(slashMatch[2]);
+    var isMonthFirst = second > 12 && first <= 12;
+    var day = ("0" + (isMonthFirst ? second : first)).slice(-2);
+    var month = ("0" + (isMonthFirst ? first : second)).slice(-2);
+    return day + "/" + month + "/" + slashMatch[3];
+  }
+
+  if (/^\d{4}-\d{1,2}-\d{1,2}T.+(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    var parsedIso = new Date(raw);
+    if (!isNaN(parsedIso.getTime())) {
+      return Utilities.formatDate(parsedIso, tz, "dd/MM/yyyy");
+    }
+  }
+
+  var isoMatch = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s].*)?$/);
   if (isoMatch) {
     return ("0" + isoMatch[3]).slice(-2) + "/" + ("0" + isoMatch[2]).slice(-2) + "/" + isoMatch[1];
   }
 
   var jsMatch = raw.match(/^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b/);
   if (jsMatch) {
+    if (/\b(?:GMT|UTC)[+-]\d{4}\b/i.test(raw)) {
+      var parsedJs = new Date(raw);
+      if (!isNaN(parsedJs.getTime())) {
+        return Utilities.formatDate(parsedJs, tz, "dd/MM/yyyy");
+      }
+    }
     var months = {
       jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
       jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
@@ -71,6 +102,18 @@ function formatDobValue(val) {
     var m = months[jsMatch[1].toLowerCase()];
     if (m) {
       return ("0" + jsMatch[2]).slice(-2) + "/" + m + "/" + jsMatch[3];
+    }
+  }
+
+  var dmyTextMatch = raw.match(/^(\d{1,2})[\s\/\-]+([A-Za-z]{3,})[\s\/\-]+(\d{4})$/);
+  if (dmyTextMatch) {
+    var monthsMap = {
+      jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+      jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
+    };
+    var mText = monthsMap[dmyTextMatch[2].slice(0, 3).toLowerCase()];
+    if (mText) {
+      return ("0" + dmyTextMatch[1]).slice(-2) + "/" + mText + "/" + dmyTextMatch[3];
     }
   }
 
@@ -102,6 +145,11 @@ function doGet(e) {
     // अगर केवल आँकड़े (Stats) चाहिए
     if (action === "stats") {
       return sendJsonResponse(getStats(sheet));
+    }
+
+    // Operators शीट से सभी अधिकृत ऑपरेटर्स की सूची प्राप्त करें
+    if (action === "getOperators") {
+      return sendJsonResponse(getOperatorsList(ss));
     }
 
     // सभी छात्रों की सूची प्राप्त करें
@@ -180,6 +228,10 @@ function doGet(e) {
         is_aadhaar_verified: isAadhaarVerified,
         is_apaar_generated: isApaarGen,
         apaar_pending_reason: reason,
+        operator_remark: colMap.operatorRemark !== -1 ? String(row[colMap.operatorRemark] || "").trim() : "",
+        operator_name: colMap.operatorName !== -1 ? String(row[colMap.operatorName] || "").trim() : "",
+        operator_id: colMap.operatorId !== -1 ? String(row[colMap.operatorId] || "").trim() : "",
+        operator_remark_date: colMap.operatorRemarkDate !== -1 ? String(row[colMap.operatorRemarkDate] || "").trim() : "",
         survey_status: resolvedSurveyStatus
       });
     }
@@ -381,6 +433,30 @@ function doPost(e) {
       sheet.getRange(targetRow, colIdx).setValue(isApaarGen);
     }
 
+    var opRemark = body.operatorRemark !== undefined ? body.operatorRemark : body.operator_remark;
+    if (opRemark !== undefined && opRemark !== "") {
+      var colIdx = getOrCreateCol("operatorRemark", "Operator Remark");
+      sheet.getRange(targetRow, colIdx).setValue(opRemark);
+    }
+
+    var opName = body.operatorName !== undefined ? body.operatorName : body.operator_name;
+    if (opName !== undefined && opName !== "") {
+      var colIdx = getOrCreateCol("operatorName", "Operator Name");
+      sheet.getRange(targetRow, colIdx).setValue(opName);
+    }
+
+    var opId = body.operatorId !== undefined ? body.operatorId : body.operator_id;
+    if (opId !== undefined && opId !== "") {
+      var colIdx = getOrCreateCol("operatorId", "Operator ID");
+      sheet.getRange(targetRow, colIdx).setValue(opId);
+    }
+
+    var opDate = body.operatorRemarkDate !== undefined ? body.operatorRemarkDate : body.operator_remark_date;
+    if (opDate !== undefined && opDate !== "") {
+      var colIdx = getOrCreateCol("operatorRemarkDate", "Operator Remark Date");
+      sheet.getRange(targetRow, colIdx).setValue(opDate);
+    }
+
     SpreadsheetApp.flush();
     lock.releaseLock();
 
@@ -425,6 +501,10 @@ function getColumnMapping(headers) {
     fatherName: -1,
     districtName: -1,
     documentsAvailable: -1,
+    operatorRemark: -1,
+    operatorName: -1,
+    operatorId: -1,
+    operatorRemarkDate: -1,
     isApaarGenerated: 20 // Default Fallback to Column U (21st col = index 20)
   };
 
@@ -471,10 +551,58 @@ function getColumnMapping(headers) {
     else if (h.indexOf("document") !== -1 || h.indexOf("दस्तावेज") !== -1 || h.indexOf("दस्तावेज़") !== -1) map.documentsAvailable = i;
     else if (h.indexOf("provided") !== -1) map.isAadhaarProvided = i;
     else if (h.indexOf("verified") !== -1) map.isAadhaarVerified = i;
+    else if (h.indexOf("operator remark date") !== -1) map.operatorRemarkDate = i;
+    else if (h.indexOf("operator remark") !== -1) map.operatorRemark = i;
+    else if (h.indexOf("operator name") !== -1) map.operatorName = i;
+    else if (h.indexOf("operator id") !== -1) map.operatorId = i;
     else if (h.indexOf("reason") !== -1 || h.indexOf("कारण") !== -1) map.reason = i;
   }
 
   return map;
+}
+
+/**
+ * "Operators" शीट से सभी ऑपरेटर Name और ID पढ़ता है
+ */
+function getOperatorsList(ss) {
+  var sheet = ss.getSheetByName("Operators") || ss.getSheetByName("operators");
+  if (!sheet) {
+    var allSheets = ss.getSheets();
+    for (var s = 0; s < allSheets.length; s++) {
+      if (allSheets[s].getName().toLowerCase().trim() === "operators") {
+        sheet = allSheets[s];
+        break;
+      }
+    }
+  }
+
+  if (!sheet) {
+    return { success: false, error: '"Operators" शीट नहीं मिली।', operators: [] };
+  }
+
+  var data = sheet.getDataRange().getValues();
+  if (data.length <= 1) {
+    return { success: true, operators: [] };
+  }
+
+  var headers = data[0].map(function(h) { return String(h).trim().toLowerCase(); });
+  var nameIdx = 0;
+  var idIdx = 1;
+
+  for (var i = 0; i < headers.length; i++) {
+    if (headers[i] === "name" || headers[i].indexOf("name") !== -1) nameIdx = i;
+    else if (headers[i] === "id" || headers[i].indexOf("id") !== -1) idIdx = i;
+  }
+
+  var operators = [];
+  for (var r = 1; r < data.length; r++) {
+    var name = String(data[r][nameIdx] || "").trim();
+    var id = String(data[r][idIdx] || "").trim();
+    if (!name || !id) continue;
+    operators.push({ name: name, id: id });
+  }
+
+  return { success: true, count: operators.length, operators: operators };
 }
 
 /**

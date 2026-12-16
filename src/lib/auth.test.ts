@@ -7,6 +7,7 @@ import {
   findSchoolByUdise,
   extractClusterId,
   findClusterById,
+  validateOperatorCredentials,
 } from './auth';
 import { CurrentUser, Student } from '../types/student';
 
@@ -188,6 +189,37 @@ describe('auth utilities', () => {
       expect(findClusterById('', mockStudents)).toBeNull();
       expect(findClusterById('   ', mockStudents)).toBeNull();
       expect(findClusterById('2216220010', [])).toBeNull();
+    });
+  });
+
+  describe('validateOperatorCredentials', () => {
+    it('authenticates a valid operator by name and ID (case-insensitive & trimmed)', () => {
+      const user = validateOperatorCredentials('  operator 1  ', ' op001 ');
+      expect(user).not.toBeNull();
+      expect(user?.role).toBe('OPERATOR_USER');
+      expect(user?.name).toBe('Operator 1');
+      expect(user?.operatorId).toBe('OP001');
+    });
+
+    it('rejects invalid operator name, invalid ID, or empty fields', () => {
+      expect(validateOperatorCredentials('Unknown', 'OP001')).toBeNull();
+      expect(validateOperatorCredentials('Operator 1', 'WRONG')).toBeNull();
+      expect(validateOperatorCredentials('', 'OP001')).toBeNull();
+      expect(validateOperatorCredentials('Operator 1', '')).toBeNull();
+    });
+
+    it('validates against a dynamic operatorsList fetched from Google Sheet', () => {
+      const sheetOperators = [
+        { name: 'Ramesh Verma', id: 'OP-101' },
+        { name: 'Sita Sharma', id: 'OP-102' },
+      ];
+      const user = validateOperatorCredentials('  ramesh verma ', 'op-101', sheetOperators);
+      expect(user).not.toBeNull();
+      expect(user?.role).toBe('OPERATOR_USER');
+      expect(user?.name).toBe('Ramesh Verma');
+      expect(user?.operatorId).toBe('OP-101');
+
+      expect(validateOperatorCredentials('Operator 1', 'OP001', sheetOperators)).toBeNull();
     });
   });
 });

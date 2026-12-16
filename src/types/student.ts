@@ -1,6 +1,6 @@
 export type SurveyStatus = 'PENDING' | 'SURVEY COMPLETED' | 'FOLLOW-UP REQUIRED' | 'RESOLVED';
 
-export type UserRole = 'ADMIN' | 'CLUSTER_USER' | 'SCHOOL_USER';
+export type UserRole = 'ADMIN' | 'CLUSTER_USER' | 'SCHOOL_USER' | 'OPERATOR_USER';
 
 export interface CurrentUser {
   name: string;
@@ -10,6 +10,7 @@ export interface CurrentUser {
   blockName?: string;
   clusterId?: string;
   clusterName?: string;
+  operatorId?: string;
 }
 
 export interface Student {
@@ -44,6 +45,10 @@ export interface Student {
   apaar_pending_reason?: string; // Reason For Not Generated Apaar Id (अपार आईडी नहीं बनने का कारण)
   other_reason?: string;
   remarks?: string;
+  operator_remark?: string;
+  operator_name?: string;
+  operator_id?: string;
+  operator_remark_date?: string;
   survey_status: SurveyStatus;
   surveyor_name?: string;
   survey_date?: string;
@@ -70,6 +75,18 @@ export const SURVEY_STATUS_OPTIONS: SurveyStatus[] = [
   'FOLLOW-UP REQUIRED',
   'RESOLVED'
 ];
+
+export const OPERATOR_REMARK_OPTIONS = [
+  'ANNEXURE -I & BIRTH CERTIFICATE (ADULT)',
+  'ANNEXURE -I (A) & BIRTH CERTIFICATE (MINOR)',
+  'ANNEXURE -III & BIRTH CERTIFICATE (ADULT)',
+  'ANNEXURE -III (A) & BIRTH CERTIFICATE (MINOR)',
+  'ANNEXURE - C',
+  'BIRTH CERTIFICATE with HOF',
+  '10TH MARKSHEET',
+  'राजपत्र प्रकाशन (e-Gazette)',
+  'BIRTH CERTIFICATE',
+] as const;
 
 export interface BlockSummary {
   block: string;

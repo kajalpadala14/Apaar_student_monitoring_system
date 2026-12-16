@@ -1,5 +1,6 @@
 import { Student } from '../types/student';
 import { formatDobToDDMMYYYY } from './dateFormat';
+import type { OperatorCredential } from './auth';
 
 export const DEFAULT_GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyueMjUUaUDxlA4uvBdGoLU9kZZi8yy_4gxcYyaQzDoVtBFTPZoCEaj2v4BiwfHwXqK/exec';
 
@@ -81,6 +82,10 @@ export async function saveToGoogleSheet(
     documentsAvailable?: string;
     remarks?: string;
     isApaarGenerated?: string;
+    operatorRemark?: string;
+    operatorName?: string;
+    operatorId?: string;
+    operatorRemarkDate?: string;
   }
 ): Promise<boolean> {
   const url = customUrl || getGoogleScriptUrl();
@@ -125,5 +130,31 @@ export async function saveToGoogleSheet(
   } catch (err) {
     console.warn('Failed to save to Google Sheet:', err);
     return false;
+  }
+}
+
+/**
+ * Fetch authorized Operators (Name + ID) from the "Operators" tab in Google Sheet
+ */
+export async function fetchOperatorsFromGoogleSheet(customUrl?: string): Promise<OperatorCredential[]> {
+  const url = customUrl || getGoogleScriptUrl();
+  if (!url) return [];
+
+  try {
+    const res = await fetch(`${url}?action=getOperators`, { credentials: 'omit' });
+    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+    const data = await res.json();
+    if (data.success && Array.isArray(data.operators)) {
+      return data.operators
+        .map((op: any) => ({
+          name: String(op.name || op.Name || '').trim(),
+          id: String(op.id || op.ID || '').trim(),
+        }))
+        .filter((op: OperatorCredential) => op.name.length > 0 && op.id.length > 0);
+    }
+    return [];
+  } catch (err) {
+    console.warn('Failed to fetch operators from Google Sheet:', err);
+    return [];
   }
 }
