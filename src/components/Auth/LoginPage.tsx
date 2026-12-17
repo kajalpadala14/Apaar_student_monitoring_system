@@ -262,7 +262,7 @@ export const LoginPage: React.FC = () => {
                       maxLength={11}
                       value={udiseCode}
                       onChange={(e) => setUdiseCode(e.target.value.replace(/[^0-9]/g, ''))}
-                      placeholder="उदा. 22162244501"
+                      placeholder="उदा. 22162244xxx"
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
                       autoFocus
                     />
@@ -326,13 +326,13 @@ export const LoginPage: React.FC = () => {
                       type="text"
                       value={clusterId}
                       onChange={(e) => setClusterId(e.target.value)}
-                      placeholder="उदा. 2216220010"
+                      placeholder="उदा. 2216220xxx"
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
                       autoFocus
                     />
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1.5">
-                    पासवर्ड की आवश्यकता नहीं है। सिर्फ अपने संकुल का Cluster ID (जैसे 2216220010) दर्ज करें।
+                    पासवर्ड की आवश्यकता नहीं है। सिर्फ अपने संकुल का Cluster ID (जैसे 2216220xxx) दर्ज करें।
                   </p>
                 </div>
 
@@ -387,13 +387,13 @@ export const LoginPage: React.FC = () => {
                       type="text"
                       value={operatorId}
                       onChange={(e) => setOperatorId(e.target.value)}
-                      placeholder="उदा. 48001"
+                      placeholder="उदा. 48xxx"
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
                       autoFocus
                     />
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1.5">
-                    पासवर्ड की आवश्यकता नहीं है। अपना अधिकृत Station ID (जैसे 48001) दर्ज करें — लॉगिन करने पर केवल आपके आवंटित संकुल (Cluster) के स्कूल ही दिखाई देंगे।
+                    पासवर्ड की आवश्यकता नहीं है। अपना अधिकृत Station ID (जैसे 48xxx) दर्ज करें — लॉगिन करने पर केवल आपके आवंटित संकुल (Cluster) के स्कूल ही दिखाई देंगे।
                   </p>
                 </div>
 
