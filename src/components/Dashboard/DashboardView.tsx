@@ -18,6 +18,8 @@ import {
   Layers,
   Table,
   Search,
+  UserCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { Student } from '../../types/student';
 import { ReportPreviewModal, ReportPreviewData } from '../Reports/ReportPreviewModal';
@@ -30,6 +32,12 @@ import {
 import { generatePDFReport } from '../../lib/pdf';
 import { buildBlockReasonMatrix, filterStudentsByReasonCategory } from '../../lib/reasonMatrix';
 import { extractClusterId } from '../../lib/auth';
+import {
+  buildOperatorSummaries,
+  buildOperatorRemarkSummaries,
+  hasOperatorRemark,
+  OperatorSummaryRow,
+} from '../../lib/operatorReport';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -42,11 +50,13 @@ export const DashboardView: React.FC = () => {
     setActiveTab,
     setActiveFilters,
     currentUser,
+    operators,
   } = useStudents();
 
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [selectedBlock, setSelectedBlock] = useState<string>('');
   const [clusterSearch, setClusterSearch] = useState<string>('');
+  const [operatorSearch, setOperatorSearch] = useState<string>('');
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null);
 
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
@@ -555,6 +565,294 @@ export const DashboardView: React.FC = () => {
           filename: 'Dantewada_Cluster_Wise_APAAR_Report',
           headers,
           rows,
+          onProgress,
+        }),
+    });
+  };
+
+  // Operator-wise & Operator Remark-wise Reports
+  const operatorSummaries = useMemo(() => {
+    return buildOperatorSummaries(filteredStudents, operators);
+  }, [filteredStudents, operators]);
+
+  const filteredOperatorSummaries = useMemo(() => {
+    const q = operatorSearch.trim().toLowerCase();
+    if (!q) return operatorSummaries;
+    return operatorSummaries.filter(
+      (o) =>
+        o.operatorName.toLowerCase().includes(q) ||
+        o.operatorId.toLowerCase().includes(q) ||
+        o.block.toLowerCase().includes(q) ||
+        o.clusters.toLowerCase().includes(q)
+    );
+  }, [operatorSummaries, operatorSearch]);
+
+  const operatorTotals = useMemo(() => {
+    const totals = filteredOperatorSummaries.reduce(
+      (acc, o) => {
+        acc.totalStudents += o.totalStudents;
+        acc.remarkCompleted += o.remarkCompleted;
+        acc.remarkPending += o.remarkPending;
+        return acc;
+      },
+      { totalStudents: 0, remarkCompleted: 0, remarkPending: 0 }
+    );
+    const completionRate =
+      totals.totalStudents > 0
+        ? ((totals.remarkCompleted / totals.totalStudents) * 100).toFixed(1)
+        : '0.0';
+    return { ...totals, completionRate };
+  }, [filteredOperatorSummaries]);
+
+  const operatorRemarkSummaries = useMemo(() => {
+    return buildOperatorRemarkSummaries(filteredStudents);
+  }, [filteredStudents]);
+
+  const operatorRemarkStats = useMemo(() => {
+    const completed = filteredStudents.filter(hasOperatorRemark).length;
+    const pending = filteredStudents.length - completed;
+    return { completed, pending };
+  }, [filteredStudents]);
+
+  const handlePreviewOperatorReportExcel = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर नाम (Operator Name)',
+      'स्टेशन / ऑपरेटर ID',
+      'ब्लॉक (Block)',
+      'आवंटित संकुल (Clusters)',
+      'कुल छात्र',
+      'रिमार्क पूर्ण (Completed)',
+      'रिमार्क लंबित (Pending)',
+      'पूर्णता %',
+    ];
+    const rows = filteredOperatorSummaries.map((o, idx) => [
+      idx + 1,
+      o.operatorName,
+      o.operatorId,
+      o.block,
+      o.clusters,
+      o.totalStudents,
+      o.remarkCompleted,
+      o.remarkPending,
+      `${o.completionRate}%`,
+    ]);
+    rows.push([
+      '',
+      `कुल योग (${filteredOperatorSummaries.length} ऑपरेटर)`,
+      '',
+      '',
+      '',
+      operatorTotals.totalStudents,
+      operatorTotals.remarkCompleted,
+      operatorTotals.remarkPending,
+      `${operatorTotals.completionRate}%`,
+    ]);
+
+    setPreviewData({
+      title: `Operator-wise Progress Report (${filteredOperatorSummaries.length} Operators)`,
+      subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+      format: 'excel',
+      filename: 'Dantewada_Operator_Wise_Report',
+      sheetName: 'Operator_Summary',
+      headers,
+      rows,
+      totalRecords: filteredOperatorSummaries.length,
+      onDownload: () => exportToExcel([headers, ...rows], 'Dantewada_Operator_Wise_Report', 'Operator_Summary'),
+    });
+  };
+
+  const handlePreviewOperatorReportPDF = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर नाम',
+      'ID',
+      'ब्लॉक',
+      'कुल छात्र',
+      'रिमार्क पूर्ण',
+      'लंबित',
+      'पूर्णता %',
+    ];
+    const rows = filteredOperatorSummaries.map((o, idx) => [
+      idx + 1,
+      o.operatorName,
+      o.operatorId,
+      o.block,
+      o.totalStudents,
+      o.remarkCompleted,
+      o.remarkPending,
+      `${o.completionRate}%`,
+    ]);
+
+    setPreviewData({
+      title: `Operator-wise Progress Report (${filteredOperatorSummaries.length} Operators)`,
+      subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+      format: 'pdf',
+      filename: 'Dantewada_Operator_Wise_Report',
+      headers,
+      rows,
+      totalRecords: filteredOperatorSummaries.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: 'Operator-wise APAAR Remark Report (ऑपरेटर-वार प्रगति रिपोर्ट)',
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename: 'Dantewada_Operator_Wise_Report',
+          headers,
+          rows,
+          onProgress,
+        }),
+    });
+  };
+
+  const handlePreviewOperatorStudentsExcel = (op: OperatorSummaryRow) => {
+    const safeName = op.operatorName.replace(/[:\\/?*\[\]\s]/g, '_').slice(0, 25);
+    const filename = `Operator_${safeName}_Students`;
+    setPreviewData({
+      title: `ऑपरेटर: ${op.operatorName} (${op.operatorId}) - छात्र विवरण`,
+      subtitle: `${op.block} • कुल ${op.totalStudents} छात्र (${op.remarkCompleted} पूर्ण, ${op.remarkPending} लंबित)`,
+      format: 'excel',
+      filename,
+      sheetName: safeName.slice(0, 25) || 'Operator_Students',
+      headers: detailedPreviewHeaders,
+      rows: op.students.map(studentToPreviewRow),
+      totalRecords: op.students.length,
+      onDownload: () => exportStudentDetailedReport(op.students, filename),
+    });
+  };
+
+  const handlePreviewOperatorRemarkSummaryExcel = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर रिमार्क (Operator Remark)',
+      'छात्र संख्या (Count)',
+      'प्रतिशत %',
+      'APAAR बन गई (YES)',
+      'सर्वे पूर्ण (Completed)',
+    ];
+    const rows = operatorRemarkSummaries.map((r, idx) => [
+      idx + 1,
+      r.remark,
+      r.count,
+      `${r.percentage}%`,
+      r.apaarGenerated,
+      r.surveyCompleted,
+    ]);
+    rows.push([
+      '',
+      'कुल रिमार्क पूर्ण (Total Remarked)',
+      operatorRemarkStats.completed,
+      '100.0%',
+      operatorRemarkSummaries.reduce((acc, r) => acc + r.apaarGenerated, 0),
+      operatorRemarkSummaries.reduce((acc, r) => acc + r.surveyCompleted, 0),
+    ]);
+
+    setPreviewData({
+      title: 'Operator Remark-wise Summary Report (ऑपरेटर रिमार्क-वार रिपोर्ट)',
+      subtitle: `रिमार्क पूर्ण: ${operatorRemarkStats.completed} • रिमार्क लंबित: ${operatorRemarkStats.pending}`,
+      format: 'excel',
+      filename: 'Dantewada_Operator_Remark_Wise_Report',
+      sheetName: 'Operator_Remark_Summary',
+      headers,
+      rows,
+      totalRecords: operatorRemarkSummaries.length,
+      onDownload: () =>
+        exportToExcel([headers, ...rows], 'Dantewada_Operator_Remark_Wise_Report', 'Operator_Remark_Summary'),
+    });
+  };
+
+  const handlePreviewOperatorRemarkSummaryPDF = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर रिमार्क (Operator Remark)',
+      'छात्र संख्या',
+      'प्रतिशत %',
+      'APAAR बन गई',
+      'सर्वे पूर्ण',
+    ];
+    const rows = operatorRemarkSummaries.map((r, idx) => [
+      idx + 1,
+      r.remark,
+      r.count,
+      `${r.percentage}%`,
+      r.apaarGenerated,
+      r.surveyCompleted,
+    ]);
+
+    setPreviewData({
+      title: 'Operator Remark-wise Summary Report (ऑपरेटर रिमार्क-वार रिपोर्ट)',
+      subtitle: `रिमार्क पूर्ण: ${operatorRemarkStats.completed} • रिमार्क लंबित: ${operatorRemarkStats.pending}`,
+      format: 'pdf',
+      filename: 'Dantewada_Operator_Remark_Wise_Report',
+      headers,
+      rows,
+      totalRecords: operatorRemarkSummaries.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: 'Operator Remark-wise Report (ऑपरेटर रिमार्क-वार रिपोर्ट)',
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename: 'Dantewada_Operator_Remark_Wise_Report',
+          headers,
+          rows,
+          onProgress,
+        }),
+    });
+  };
+
+  const handlePreviewOperatorRemarkStudentsExcel = (remarkName: string, targetStudents: Student[]) => {
+    const safeName = remarkName.replace(/[:\\/?*\[\]\s]/g, '_').slice(0, 25);
+    const filename = `Operator_Remark_${safeName}`;
+    setPreviewData({
+      title: `ऑपरेटर रिमार्क: ${remarkName}`,
+      subtitle: `कुल ${targetStudents.length} छात्र`,
+      format: 'excel',
+      filename,
+      sheetName: 'Remark_Students',
+      headers: detailedPreviewHeaders,
+      rows: targetStudents.map(studentToPreviewRow),
+      totalRecords: targetStudents.length,
+      onDownload: () => exportStudentDetailedReport(targetStudents, filename),
+    });
+  };
+
+  const handlePreviewOperatorRemarkStudentsPDF = (remarkName: string, targetStudents: Student[]) => {
+    const pdfHeaders = [
+      'क्र.',
+      'ब्लॉक',
+      'स्कूल का नाम',
+      'कक्षा',
+      'पेन नंबर',
+      'विद्यार्थी नाम',
+      'ऑपरेटर रिमार्क',
+      'ऑपरेटर नाम',
+    ];
+    const pdfRows = targetStudents.map((s, idx) => [
+      idx + 1,
+      s.block_name || '-',
+      s.school_name || '-',
+      s.class_name || '-',
+      s.student_pen_number || '-',
+      s.student_name_marksheet || '-',
+      s.operator_remark || '-',
+      s.operator_name || '-',
+    ]);
+    const safeName = remarkName.replace(/[:\\/?*\[\]\s]/g, '_').slice(0, 25);
+    const filename = `Operator_Remark_${safeName}_PDF`;
+
+    setPreviewData({
+      title: `ऑपरेटर रिमार्क: ${remarkName}`,
+      subtitle: `कुल ${targetStudents.length} छात्र`,
+      format: 'pdf',
+      filename,
+      headers: pdfHeaders,
+      rows: pdfRows,
+      totalRecords: targetStudents.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: `ऑपरेटर रिमार्क रिपोर्ट: ${remarkName}`,
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename,
+          headers: pdfHeaders,
+          rows: pdfRows,
           onProgress,
         }),
     });
@@ -1386,7 +1684,400 @@ export const DashboardView: React.FC = () => {
         )}
       </div>
 
-      {/* 7. RECENT SURVEY ACTIVITY TABLE */}
+      {/* 8. ADMIN CLUSTER-WISE PROGRESS & REPORT (Full List at Bottom) */}
+      {isAdmin && (
+        <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-slate-50 via-white to-blue-50/30">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 uppercase tracking-wider">
+                  Cluster-wise Report
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  कुल {filteredClusterSummaries.length} संकुल
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
+                <Layers className="w-4 h-4 text-blue-700" />
+                <span>Cluster-wise Progress & Report (संकुल-वार प्रगति एवं रिपोर्ट)</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                किसी भी संकुल पर क्लिक करके डैशबोर्ड फ़िल्टर करें या पूरी संकुल-वार रिपोर्ट Excel/PDF में डाउनलोड करें।
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={clusterSearch}
+                  onChange={(e) => setClusterSearch(e.target.value)}
+                  placeholder="संकुल / Cluster ID / ब्लॉक खोजें..."
+                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-600 focus:border-blue-600 w-52 sm:w-60"
+                />
+              </div>
+              <button
+                onClick={handlePreviewClusterReportExcel}
+                className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                title="संकुल-वार रिपोर्ट एक्सेल (.xlsx) में डाउनलोड करें"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Excel रिपोर्ट</span>
+              </button>
+              <button
+                onClick={handlePreviewClusterReportPDF}
+                className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                title="संकुल-वार रिपोर्ट पीडीएफ (.pdf) में डाउनलोड करें"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF रिपोर्ट</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            {filteredClusterSummaries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                कोई संकुल रिकॉर्ड नहीं मिला।
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold">
+                  <tr>
+                    <th className="py-2.5 px-3 w-10">क्र.</th>
+                    <th className="py-2.5 px-3.5">Cluster (संकुल)</th>
+                    <th className="py-2.5 px-3">Block</th>
+                    <th className="py-2.5 px-3 text-right">Schools</th>
+                    <th className="py-2.5 px-3 text-right">Total</th>
+                    <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
+                    <th className="py-2.5 px-3 text-right">Done</th>
+                    <th className="py-2.5 px-3 text-right">Pending</th>
+                    <th className="py-2.5 px-3.5 text-right min-w-[120px]">Completion %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredClusterSummaries.map((c, idx) => (
+                    <tr
+                      key={c.clusterName}
+                      onClick={() => handleFilterCluster(c.clusterName)}
+                      className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
+                      title={`Click to filter dashboard by ${c.clusterName}`}
+                    >
+                      <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                      <td className="py-2 px-3.5 font-medium text-slate-900 group-hover:text-blue-700">
+                        {c.clusterName}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600">{c.block}</td>
+                      <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{c.schoolsCount}</td>
+                      <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                        {c.totalStudents.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
+                        {c.apaarGenerated.toLocaleString('en-IN')}{' '}
+                        <span className="text-[11px] font-normal text-emerald-600">({c.apaarRate}%)</span>
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
+                        {c.surveyCompleted.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-medium text-amber-700 tabular-nums">
+                        {c.surveyPending.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3.5 text-right">
+                        <div className="flex items-center justify-end space-x-2">
+                          <span className="font-semibold text-slate-800 w-10 text-right tabular-nums">{c.completionRate}%</span>
+                          <div className="w-14 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="bg-blue-600 h-1.5 rounded-full"
+                              style={{ width: `${Math.min(c.completionRate, 100)}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-slate-100/90 border-t-2 border-slate-300 font-bold text-slate-900 text-xs">
+                    <td colSpan={3} className="py-2.5 px-3.5 text-left">
+                      कुल योग (Grand Total &bull; {filteredClusterSummaries.length} संकुल)
+                    </td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">
+                      {clusterTotals.schoolsCount.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">
+                      {clusterTotals.totalStudents.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-emerald-700 tabular-nums">
+                      {clusterTotals.apaarGenerated.toLocaleString('en-IN')}{' '}
+                      <span className="text-[11px] font-semibold">({clusterTotals.apaarRate}%)</span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-blue-700 tabular-nums">
+                      {clusterTotals.surveyCompleted.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-amber-700 tabular-nums">
+                      {clusterTotals.surveyPending.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right tabular-nums">
+                      {clusterTotals.completionRate}%
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 9. OPERATOR-WISE PROGRESS & REPORT (Admin Only) */}
+      {isAdmin && (
+      <>
+      <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+        <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-teal-50/40 via-white to-slate-50">
+          <div>
+            <div className="flex items-center space-x-2">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-900 border border-teal-200 uppercase tracking-wider">
+                Operator-wise Report
+              </span>
+              <span className="text-xs font-semibold text-slate-500">
+                कुल {filteredOperatorSummaries.length} ऑपरेटर
+              </span>
+            </div>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
+              <UserCheck className="w-4 h-4 text-teal-700" />
+              <span>Operator-wise Progress & Report (ऑपरेटर-वार प्रगति एवं रिपोर्ट)</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              प्रत्येक ऑपरेटर के अंतर्गत कुल छात्र, ऑपरेटर रिमार्क पूर्ण व लंबित स्थिति देखें और Excel/PDF डाउनलोड करें।
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={operatorSearch}
+                onChange={(e) => setOperatorSearch(e.target.value)}
+                placeholder="ऑपरेटर नाम / ID / संकुल खोजें..."
+                className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-teal-600 focus:border-teal-600 w-52 sm:w-60"
+              />
+            </div>
+            <button
+              onClick={handlePreviewOperatorReportExcel}
+              disabled={filteredOperatorSummaries.length === 0}
+              className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Excel रिपोर्ट</span>
+            </button>
+            <button
+              onClick={handlePreviewOperatorReportPDF}
+              disabled={filteredOperatorSummaries.length === 0}
+              className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>PDF रिपोर्ट</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          {filteredOperatorSummaries.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">
+              कोई ऑपरेटर रिकॉर्ड उपलब्ध नहीं है।
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold">
+                <tr>
+                  <th className="py-2.5 px-3 w-10">क्र.</th>
+                  <th className="py-2.5 px-3.5">Operator (ऑपरेटर)</th>
+                  <th className="py-2.5 px-3">ID</th>
+                  <th className="py-2.5 px-3">Block</th>
+                  <th className="py-2.5 px-3">Clusters (संकुल)</th>
+                  <th className="py-2.5 px-3 text-right">Total</th>
+                  <th className="py-2.5 px-3 text-right">रिमार्क पूर्ण</th>
+                  <th className="py-2.5 px-3 text-right">रिमार्क लंबित</th>
+                  <th className="py-2.5 px-3.5 text-right min-w-[120px]">Completion %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredOperatorSummaries.map((op, idx) => (
+                  <tr
+                    key={op.operatorId}
+                    onClick={() => handlePreviewOperatorStudentsExcel(op)}
+                    className="hover:bg-teal-50/50 transition-colors cursor-pointer group"
+                    title={`क्लिक करके ${op.operatorName} के ${op.totalStudents} छात्रों की सूची देखें`}
+                  >
+                    <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                    <td className="py-2 px-3.5 font-semibold text-slate-900 group-hover:text-teal-700">
+                      {op.operatorName}
+                    </td>
+                    <td className="py-2 px-3 text-slate-600 font-mono text-[11px]">{op.operatorId}</td>
+                    <td className="py-2 px-3 text-slate-600">{op.block}</td>
+                    <td className="py-2 px-3 text-slate-600 max-w-[200px] truncate" title={op.clusters}>
+                      {op.clusters}
+                    </td>
+                    <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                      {op.totalStudents.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2 px-3 text-right font-semibold text-teal-700 tabular-nums">
+                      {op.remarkCompleted.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2 px-3 text-right font-medium text-rose-700 tabular-nums">
+                      {op.remarkPending.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2 px-3.5 text-right">
+                      <div className="flex items-center justify-end space-x-2">
+                        <span className="font-semibold text-slate-800 w-10 text-right tabular-nums">{op.completionRate}%</span>
+                        <div className="w-14 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-teal-600 h-1.5 rounded-full"
+                            style={{ width: `${Math.min(parseFloat(op.completionRate), 100)}%` }}
+                          ></div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-slate-100/90 border-t-2 border-slate-300 font-bold text-slate-900 text-xs">
+                  <td colSpan={5} className="py-2.5 px-3.5 text-left">
+                    कुल योग (Grand Total &bull; {filteredOperatorSummaries.length} ऑपरेटर)
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums">
+                    {operatorTotals.totalStudents.toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-2.5 px-3 text-right text-teal-700 tabular-nums">
+                    {operatorTotals.remarkCompleted.toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-2.5 px-3 text-right text-rose-700 tabular-nums">
+                    {operatorTotals.remarkPending.toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right tabular-nums">
+                    {operatorTotals.completionRate}%
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {/* 10. OPERATOR REMARK-WISE ANALYSIS & REPORT */}
+      <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
+        <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-indigo-50/40 via-white to-slate-50">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 border border-indigo-200 uppercase tracking-wider">
+                Operator Remark-wise Report
+              </span>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                रिमार्क पूर्ण: {operatorRemarkStats.completed.toLocaleString('en-IN')}
+              </span>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
+                रिमार्क लंबित: {operatorRemarkStats.pending.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
+              <MessageSquare className="w-4 h-4 text-indigo-700" />
+              <span>Operator Remark-wise Summary (ऑपरेटर रिमार्क-वार रिपोर्ट)</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              प्रत्येक ऑपरेटर रिमार्क श्रेणी (ANNEXURE, Birth Certificate, e-Gazette आदि) के अनुसार छात्रों की संख्या व रिपोर्ट डाउनलोड करें।
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <button
+              onClick={handlePreviewOperatorRemarkSummaryExcel}
+              disabled={operatorRemarkSummaries.length === 0}
+              className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Excel सारांश</span>
+            </button>
+            <button
+              onClick={handlePreviewOperatorRemarkSummaryPDF}
+              disabled={operatorRemarkSummaries.length === 0}
+              className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>PDF सारांश</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          {operatorRemarkSummaries.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">
+              अभी तक कोई ऑपरेटर रिमार्क दर्ज नहीं किया गया है।
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold">
+                <tr>
+                  <th className="py-2.5 px-3 w-10">क्र.</th>
+                  <th className="py-2.5 px-3.5">Operator Remark (ऑपरेटर रिमार्क)</th>
+                  <th className="py-2.5 px-3 text-right">छात्र संख्या</th>
+                  <th className="py-2.5 px-3 text-right">हिस्सा %</th>
+                  <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
+                  <th className="py-2.5 px-3 text-right">सर्वे पूर्ण</th>
+                  <th className="py-2.5 px-3.5 text-right">डाउनलोड</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {operatorRemarkSummaries.map((r, idx) => (
+                  <tr key={r.remark} className="hover:bg-indigo-50/40 transition-colors">
+                    <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                    <td
+                      onClick={() => handlePreviewOperatorRemarkStudentsExcel(r.remark, r.students)}
+                      className="py-2 px-3.5 font-semibold text-slate-900 hover:text-indigo-700 cursor-pointer"
+                      title={`क्लिक करके "${r.remark}" के ${r.count} छात्रों का विवरण देखें`}
+                    >
+                      {r.remark}
+                    </td>
+                    <td className="py-2 px-3 text-right font-bold text-indigo-800 tabular-nums">
+                      {r.count.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{r.percentage}%</td>
+                    <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
+                      {r.apaarGenerated.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
+                      {r.surveyCompleted.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2 px-3.5 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          onClick={() => handlePreviewOperatorRemarkStudentsExcel(r.remark, r.students)}
+                          className="inline-flex items-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                        >
+                          <FileSpreadsheet className="w-3 h-3" />
+                          <span>Excel</span>
+                        </button>
+                        <button
+                          onClick={() => handlePreviewOperatorRemarkStudentsPDF(r.remark, r.students)}
+                          className="inline-flex items-center space-x-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>PDF</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+      </>
+      )}
+
+      {/* RECENT SURVEY ACTIVITY TABLE (At Bottom) */}
       <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
         <div className="p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between">
           <div>
@@ -1541,151 +2232,6 @@ export const DashboardView: React.FC = () => {
           </div>
         )}
       </div>
-
-      {/* 8. ADMIN CLUSTER-WISE PROGRESS & REPORT (Full List at Bottom) */}
-      {isAdmin && (
-        <div className="bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden">
-          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-linear-to-r from-slate-50 via-white to-blue-50/30">
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 uppercase tracking-wider">
-                  Cluster-wise Report
-                </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  कुल {filteredClusterSummaries.length} संकुल
-                </span>
-              </div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight mt-1 flex items-center space-x-2">
-                <Layers className="w-4 h-4 text-blue-700" />
-                <span>Cluster-wise Progress & Report (संकुल-वार प्रगति एवं रिपोर्ट)</span>
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                किसी भी संकुल पर क्लिक करके डैशबोर्ड फ़िल्टर करें या पूरी संकुल-वार रिपोर्ट Excel/PDF में डाउनलोड करें।
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={clusterSearch}
-                  onChange={(e) => setClusterSearch(e.target.value)}
-                  placeholder="संकुल / Cluster ID / ब्लॉक खोजें..."
-                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-600 focus:border-blue-600 w-52 sm:w-60"
-                />
-              </div>
-              <button
-                onClick={handlePreviewClusterReportExcel}
-                className="inline-flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
-                title="संकुल-वार रिपोर्ट एक्सेल (.xlsx) में डाउनलोड करें"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Excel रिपोर्ट</span>
-              </button>
-              <button
-                onClick={handlePreviewClusterReportPDF}
-                className="inline-flex items-center space-x-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
-                title="संकुल-वार रिपोर्ट पीडीएफ (.pdf) में डाउनलोड करें"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>PDF रिपोर्ट</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            {filteredClusterSummaries.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">
-                कोई संकुल रिकॉर्ड नहीं मिला।
-              </div>
-            ) : (
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-semibold">
-                  <tr>
-                    <th className="py-2.5 px-3 w-10">क्र.</th>
-                    <th className="py-2.5 px-3.5">Cluster (संकुल)</th>
-                    <th className="py-2.5 px-3">Block</th>
-                    <th className="py-2.5 px-3 text-right">Schools</th>
-                    <th className="py-2.5 px-3 text-right">Total</th>
-                    <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
-                    <th className="py-2.5 px-3 text-right">Done</th>
-                    <th className="py-2.5 px-3 text-right">Pending</th>
-                    <th className="py-2.5 px-3.5 text-right min-w-[120px]">Completion %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredClusterSummaries.map((c, idx) => (
-                    <tr
-                      key={c.clusterName}
-                      onClick={() => handleFilterCluster(c.clusterName)}
-                      className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
-                      title={`Click to filter dashboard by ${c.clusterName}`}
-                    >
-                      <td className="py-2 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
-                      <td className="py-2 px-3.5 font-medium text-slate-900 group-hover:text-blue-700">
-                        {c.clusterName}
-                      </td>
-                      <td className="py-2 px-3 text-slate-600">{c.block}</td>
-                      <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{c.schoolsCount}</td>
-                      <td className="py-2 px-3 text-right font-semibold text-slate-800 tabular-nums">
-                        {c.totalStudents.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-2 px-3 text-right font-semibold text-emerald-700 tabular-nums">
-                        {c.apaarGenerated.toLocaleString('en-IN')}{' '}
-                        <span className="text-[11px] font-normal text-emerald-600">({c.apaarRate}%)</span>
-                      </td>
-                      <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
-                        {c.surveyCompleted.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-2 px-3 text-right font-medium text-amber-700 tabular-nums">
-                        {c.surveyPending.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-2 px-3.5 text-right">
-                        <div className="flex items-center justify-end space-x-2">
-                          <span className="font-semibold text-slate-800 w-10 text-right tabular-nums">{c.completionRate}%</span>
-                          <div className="w-14 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="bg-blue-600 h-1.5 rounded-full"
-                              style={{ width: `${Math.min(c.completionRate, 100)}%` }}
-                            ></div>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-slate-100/90 border-t-2 border-slate-300 font-bold text-slate-900 text-xs">
-                    <td colSpan={3} className="py-2.5 px-3.5 text-left">
-                      कुल योग (Grand Total &bull; {filteredClusterSummaries.length} संकुल)
-                    </td>
-                    <td className="py-2.5 px-3 text-right tabular-nums">
-                      {clusterTotals.schoolsCount.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-3 text-right tabular-nums">
-                      {clusterTotals.totalStudents.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-emerald-700 tabular-nums">
-                      {clusterTotals.apaarGenerated.toLocaleString('en-IN')}{' '}
-                      <span className="text-[11px] font-semibold">({clusterTotals.apaarRate}%)</span>
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-blue-700 tabular-nums">
-                      {clusterTotals.surveyCompleted.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-amber-700 tabular-nums">
-                      {clusterTotals.surveyPending.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-3.5 text-right tabular-nums">
-                      {clusterTotals.completionRate}%
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Report Preview Modal */}
       <ReportPreviewModal data={previewData} onClose={() => setPreviewData(null)} />

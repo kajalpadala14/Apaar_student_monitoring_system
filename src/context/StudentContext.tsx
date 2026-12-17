@@ -31,6 +31,7 @@ interface StudentFilterState {
   reason: string;
   searchQuery: string;
   apaarStatus: string; // 'YES' | 'NO' | ''
+  operatorRemarkStatus?: string; // 'COMPLETED' | 'PENDING' | ''
 }
 
 interface StudentContextType {
@@ -84,6 +85,7 @@ const initialFilters: StudentFilterState = {
   reason: '',
   searchQuery: '',
   apaarStatus: '',
+  operatorRemarkStatus: '',
 };
 
 const OPERATORS_CACHE_KEY = 'apaar_dantewada_operators_cache';
@@ -516,6 +518,16 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return false;
         }
         if (activeFilters.apaarStatus === 'NO' && s.is_apaar_generated === 'YES') {
+          return false;
+        }
+      }
+      // Filter by Operator Remark status ('COMPLETED' or 'PENDING')
+      if (activeFilters.operatorRemarkStatus) {
+        const hasOperatorRemark = Boolean(s.operator_remark && s.operator_remark.trim());
+        if (activeFilters.operatorRemarkStatus === 'COMPLETED' && !hasOperatorRemark) {
+          return false;
+        }
+        if (activeFilters.operatorRemarkStatus === 'PENDING' && hasOperatorRemark) {
           return false;
         }
       }

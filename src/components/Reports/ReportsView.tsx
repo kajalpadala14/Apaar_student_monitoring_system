@@ -24,18 +24,27 @@ import {
   ArrowUpRight,
   Layers,
   ListFilter,
-  TableProperties
+  TableProperties,
+  UserCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { SURVEY_REASONS, SURVEY_STATUS_OPTIONS } from '../../types/student';
 import { ReportPreviewModal, ReportPreviewData } from './ReportPreviewModal';
+import {
+  buildOperatorSummaries,
+  buildOperatorRemarkSummaries,
+  hasOperatorRemark,
+  OperatorSummaryRow,
+} from '../../lib/operatorReport';
 
 export const ReportsView: React.FC = () => {
-  const { students, filteredStudents, activeFilters, setActiveFilters, resetFilters, currentUser, setActiveTab } = useStudents();
+  const { students, filteredStudents, activeFilters, setActiveFilters, resetFilters, currentUser, setActiveTab, operators } = useStudents();
   const isSchoolUser = currentUser?.role === 'SCHOOL_USER';
   const isClusterUser = currentUser?.role === 'CLUSTER_USER';
+  const isAdmin = currentUser?.role === 'ADMIN';
   const isBlockLocked = isSchoolUser || isClusterUser;
   const isClusterLocked = isSchoolUser || isClusterUser;
-  const [selectedReportView, setSelectedReportView] = useState<'block' | 'school' | 'reason' | 'block_reason' | 'detailed'>(
+  const [selectedReportView, setSelectedReportView] = useState<'block' | 'school' | 'reason' | 'block_reason' | 'operator' | 'operator_remark' | 'detailed'>(
     isSchoolUser || isClusterUser ? 'school' : 'block'
   );
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null);
@@ -198,6 +207,38 @@ export const ReportsView: React.FC = () => {
     return buildBlockReasonMatrix(filteredStudents, distinctBlocks);
   }, [filteredStudents, distinctBlocks]);
 
+  // 3C. Operator-wise & Operator Remark-wise Report Data
+  const operatorReportData = useMemo(() => {
+    return buildOperatorSummaries(filteredStudents, operators);
+  }, [filteredStudents, operators]);
+
+  const operatorTotals = useMemo(() => {
+    const totals = operatorReportData.reduce(
+      (acc, o) => {
+        acc.totalStudents += o.totalStudents;
+        acc.remarkCompleted += o.remarkCompleted;
+        acc.remarkPending += o.remarkPending;
+        return acc;
+      },
+      { totalStudents: 0, remarkCompleted: 0, remarkPending: 0 }
+    );
+    const completionRate =
+      totals.totalStudents > 0
+        ? ((totals.remarkCompleted / totals.totalStudents) * 100).toFixed(1)
+        : '0.0';
+    return { ...totals, completionRate };
+  }, [operatorReportData]);
+
+  const operatorRemarkReportData = useMemo(() => {
+    return buildOperatorRemarkSummaries(filteredStudents);
+  }, [filteredStudents]);
+
+  const operatorRemarkStats = useMemo(() => {
+    const completed = filteredStudents.filter(hasOperatorRemark).length;
+    const pending = filteredStudents.length - completed;
+    return { completed, pending };
+  }, [filteredStudents]);
+
   // Preview Table Helpers
   const formatApaarStatus = (status?: string) => {
     return status === 'YES' ? 'बन गई (YES)' : 'लंबित (Pending)';
@@ -248,6 +289,252 @@ export const ReportsView: React.FC = () => {
     s.survey_status || '',
     s.surveyor_name || '-'
   ];
+
+  // Operator-wise Preview & Export Handlers
+  const handlePreviewOperatorExcel = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर नाम (Operator Name)',
+      'स्टेशन / ऑपरेटर ID',
+      'ब्लॉक (Block)',
+      'आवंटित संकुल (Clusters)',
+      'कुल छात्र',
+      'रिमार्क पूर्ण (Completed)',
+      'रिमार्क लंबित (Pending)',
+      'पूर्णता %',
+    ];
+    const rows = operatorReportData.map((o, idx) => [
+      idx + 1,
+      o.operatorName,
+      o.operatorId,
+      o.block,
+      o.clusters,
+      o.totalStudents,
+      o.remarkCompleted,
+      o.remarkPending,
+      `${o.completionRate}%`,
+    ]);
+    rows.push([
+      '',
+      `कुल योग (${operatorReportData.length} ऑपरेटर)`,
+      '',
+      '',
+      '',
+      operatorTotals.totalStudents,
+      operatorTotals.remarkCompleted,
+      operatorTotals.remarkPending,
+      `${operatorTotals.completionRate}%`,
+    ]);
+
+    setPreviewData({
+      title: `Operator-wise Progress Report (${operatorReportData.length} Operators)`,
+      subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+      format: 'excel',
+      filename: 'Dantewada_Operator_Wise_Report',
+      sheetName: 'Operator_Summary',
+      headers,
+      rows,
+      totalRecords: operatorReportData.length,
+      onDownload: () => exportToExcel([headers, ...rows], 'Dantewada_Operator_Wise_Report', 'Operator_Summary'),
+    });
+  };
+
+  const handlePreviewOperatorPDF = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर नाम',
+      'ID',
+      'ब्लॉक',
+      'कुल छात्र',
+      'रिमार्क पूर्ण',
+      'लंबित',
+      'पूर्णता %',
+    ];
+    const rows = operatorReportData.map((o, idx) => [
+      idx + 1,
+      o.operatorName,
+      o.operatorId,
+      o.block,
+      o.totalStudents,
+      o.remarkCompleted,
+      o.remarkPending,
+      `${o.completionRate}%`,
+    ]);
+
+    setPreviewData({
+      title: `Operator-wise Progress Report (${operatorReportData.length} Operators)`,
+      subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+      format: 'pdf',
+      filename: 'Dantewada_Operator_Wise_Report',
+      headers,
+      rows,
+      totalRecords: operatorReportData.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: 'Operator-wise APAAR Remark Report (ऑपरेटर-वार रिपोर्ट)',
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename: 'Dantewada_Operator_Wise_Report',
+          headers,
+          rows,
+          onProgress,
+        }),
+    });
+  };
+
+  const handlePreviewOperatorStudentsExcel = (op: OperatorSummaryRow) => {
+    const safeName = op.operatorName.replace(/[:\\/?*\[\]\s]/g, '_').slice(0, 25);
+    const filename = `Operator_${safeName}_Students`;
+    setPreviewData({
+      title: `ऑपरेटर: ${op.operatorName} (${op.operatorId}) - छात्र विवरण`,
+      subtitle: `${op.block} • कुल ${op.totalStudents} छात्र (${op.remarkCompleted} पूर्ण, ${op.remarkPending} लंबित)`,
+      format: 'excel',
+      filename,
+      sheetName: safeName.slice(0, 25) || 'Operator_Students',
+      headers: detailedPreviewHeaders,
+      rows: op.students.map(studentToPreviewRow),
+      totalRecords: op.students.length,
+      onDownload: () => exportStudentDetailedReport(op.students, filename),
+    });
+  };
+
+  // Operator Remark-wise Preview & Export Handlers
+  const handlePreviewOperatorRemarkExcel = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर रिमार्क (Operator Remark)',
+      'छात्र संख्या (Count)',
+      'प्रतिशत %',
+      'APAAR बन गई (YES)',
+      'सर्वे पूर्ण (Completed)',
+    ];
+    const rows = operatorRemarkReportData.map((r, idx) => [
+      idx + 1,
+      r.remark,
+      r.count,
+      `${r.percentage}%`,
+      r.apaarGenerated,
+      r.surveyCompleted,
+    ]);
+    rows.push([
+      '',
+      'कुल रिमार्क पूर्ण (Total Remarked)',
+      operatorRemarkStats.completed,
+      '100.0%',
+      operatorRemarkReportData.reduce((acc, r) => acc + r.apaarGenerated, 0),
+      operatorRemarkReportData.reduce((acc, r) => acc + r.surveyCompleted, 0),
+    ]);
+
+    setPreviewData({
+      title: 'Operator Remark-wise Summary Report (ऑपरेटर रिमार्क-वार रिपोर्ट)',
+      subtitle: `रिमार्क पूर्ण: ${operatorRemarkStats.completed} • रिमार्क लंबित: ${operatorRemarkStats.pending}`,
+      format: 'excel',
+      filename: 'Dantewada_Operator_Remark_Wise_Report',
+      sheetName: 'Operator_Remark_Summary',
+      headers,
+      rows,
+      totalRecords: operatorRemarkReportData.length,
+      onDownload: () =>
+        exportToExcel([headers, ...rows], 'Dantewada_Operator_Remark_Wise_Report', 'Operator_Remark_Summary'),
+    });
+  };
+
+  const handlePreviewOperatorRemarkPDF = () => {
+    const headers = [
+      'क्र.',
+      'ऑपरेटर रिमार्क (Operator Remark)',
+      'छात्र संख्या',
+      'प्रतिशत %',
+      'APAAR बन गई',
+      'सर्वे पूर्ण',
+    ];
+    const rows = operatorRemarkReportData.map((r, idx) => [
+      idx + 1,
+      r.remark,
+      r.count,
+      `${r.percentage}%`,
+      r.apaarGenerated,
+      r.surveyCompleted,
+    ]);
+
+    setPreviewData({
+      title: 'Operator Remark-wise Summary Report (ऑपरेटर रिमार्क-वार रिपोर्ट)',
+      subtitle: `रिमार्क पूर्ण: ${operatorRemarkStats.completed} • रिमार्क लंबित: ${operatorRemarkStats.pending}`,
+      format: 'pdf',
+      filename: 'Dantewada_Operator_Remark_Wise_Report',
+      headers,
+      rows,
+      totalRecords: operatorRemarkReportData.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: 'Operator Remark-wise Report (ऑपरेटर रिमार्क-वार रिपोर्ट)',
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename: 'Dantewada_Operator_Remark_Wise_Report',
+          headers,
+          rows,
+          onProgress,
+        }),
+    });
+  };
+
+  const handlePreviewOperatorRemarkStudentsExcel = (remarkName: string, targetStudents: Student[]) => {
+    const safeName = remarkName.replace(/[:\\/?*\[\]\s]/g, '_').slice(0, 25);
+    const filename = `Operator_Remark_${safeName}`;
+    setPreviewData({
+      title: `ऑपरेटर रिमार्क: ${remarkName}`,
+      subtitle: `कुल ${targetStudents.length} छात्र`,
+      format: 'excel',
+      filename,
+      sheetName: 'Remark_Students',
+      headers: detailedPreviewHeaders,
+      rows: targetStudents.map(studentToPreviewRow),
+      totalRecords: targetStudents.length,
+      onDownload: () => exportStudentDetailedReport(targetStudents, filename),
+    });
+  };
+
+  const handlePreviewOperatorRemarkStudentsPDF = (remarkName: string, targetStudents: Student[]) => {
+    const pdfHeaders = [
+      'क्र.',
+      'ब्लॉक',
+      'स्कूल का नाम',
+      'कक्षा',
+      'पेन नंबर',
+      'विद्यार्थी नाम',
+      'ऑपरेटर रिमार्क',
+      'ऑपरेटर नाम',
+    ];
+    const pdfRows = targetStudents.map((s, idx) => [
+      idx + 1,
+      s.block_name || '-',
+      s.school_name || '-',
+      s.class_name || '-',
+      s.student_pen_number || '-',
+      s.student_name_marksheet || '-',
+      s.operator_remark || '-',
+      s.operator_name || '-',
+    ]);
+    const safeName = remarkName.replace(/[:\\/?*\[\]\s]/g, '_').slice(0, 25);
+    const filename = `Operator_Remark_${safeName}_PDF`;
+
+    setPreviewData({
+      title: `ऑपरेटर रिमार्क: ${remarkName}`,
+      subtitle: `कुल ${targetStudents.length} छात्र`,
+      format: 'pdf',
+      filename,
+      headers: pdfHeaders,
+      rows: pdfRows,
+      totalRecords: targetStudents.length,
+      onDownload: (onProgress) =>
+        generatePDFReport({
+          title: `ऑपरेटर रिमार्क रिपोर्ट: ${remarkName}`,
+          subtitle: 'कार्यालय कलेक्टर एवं जिला मिशन संचालक, समग्र शिक्षा, जिला-दंतेवाड़ा (छ.ग.)',
+          filename,
+          headers: pdfHeaders,
+          rows: pdfRows,
+          onProgress,
+        }),
+    });
+  };
 
   // Helper to fetch students for a particular reason and optional block
   const getReasonStudents = (reasonName: string, blockName: string = '') => {
@@ -1401,6 +1688,100 @@ export const ReportsView: React.FC = () => {
           </div>
         </div>
 
+        {/* Card 6C: Operator Wise Report (Admin Only) */}
+        {isAdmin && (
+        <>
+        <div className="bg-white border-2 border-teal-300/80 rounded-lg p-4 shadow-2xs flex flex-col justify-between bg-linear-to-b from-teal-50/40 to-white">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-teal-900 bg-teal-100 border border-teal-200 px-2 py-0.5 rounded uppercase">
+                Operator-wise
+              </span>
+              <span className="text-[11px] font-bold text-teal-800 tabular-nums">
+                {operatorReportData.length} ऑपरेटर
+              </span>
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 mt-2">6C. Operator Wise Report</h3>
+            <p className="text-xs text-slate-500 mt-1">
+              प्रत्येक ऑपरेटर के अंतर्गत कुल छात्र, ऑपरेटर रिमार्क पूर्ण व लंबित प्रगति रिपोर्ट।
+            </p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-teal-100 space-y-2">
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={handlePreviewOperatorExcel}
+                disabled={operatorReportData.length === 0}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold py-1.5 px-2 rounded flex items-center justify-center space-x-1 cursor-pointer shadow-2xs transition-colors"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Excel</span>
+              </button>
+              <button
+                onClick={handlePreviewOperatorPDF}
+                disabled={operatorReportData.length === 0}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold py-1.5 px-2 rounded flex items-center justify-center space-x-1 cursor-pointer shadow-2xs transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF</span>
+              </button>
+            </div>
+            <button
+              onClick={() => setSelectedReportView('operator')}
+              className="w-full bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-semibold py-1 px-2 rounded flex items-center justify-center space-x-1 cursor-pointer transition-colors"
+            >
+              <Eye className="w-3 h-3 text-teal-700" />
+              <span>लाइव टेबल देखें</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Card 6D: Operator Remark Wise Report */}
+        <div className="bg-white border-2 border-indigo-300/80 rounded-lg p-4 shadow-2xs flex flex-col justify-between bg-linear-to-b from-indigo-50/40 to-white">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded uppercase">
+                Operator Remark-wise
+              </span>
+              <span className="text-[11px] font-bold text-indigo-800 tabular-nums">
+                {operatorRemarkStats.completed} पूर्ण
+              </span>
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 mt-2">6D. Operator Remark Wise Report</h3>
+            <p className="text-xs text-slate-500 mt-1">
+              ऑपरेटर रिमार्क श्रेणियों (ANNEXURE, Birth Certificate, e-Gazette आदि) के अनुसार रिपोर्ट।
+            </p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-indigo-100 space-y-2">
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={handlePreviewOperatorRemarkExcel}
+                disabled={operatorRemarkReportData.length === 0}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold py-1.5 px-2 rounded flex items-center justify-center space-x-1 cursor-pointer shadow-2xs transition-colors"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Excel</span>
+              </button>
+              <button
+                onClick={handlePreviewOperatorRemarkPDF}
+                disabled={operatorRemarkReportData.length === 0}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold py-1.5 px-2 rounded flex items-center justify-center space-x-1 cursor-pointer shadow-2xs transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF</span>
+              </button>
+            </div>
+            <button
+              onClick={() => setSelectedReportView('operator_remark')}
+              className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 text-[11px] font-semibold py-1 px-2 rounded flex items-center justify-center space-x-1 cursor-pointer transition-colors"
+            >
+              <Eye className="w-3 h-3 text-indigo-700" />
+              <span>लाइव टेबल देखें</span>
+            </button>
+          </div>
+        </div>
+        </>
+        )}
+
         {/* Card 7: Detailed Student Survey Master Report */}
         <div className="col-span-1 sm:col-span-2 lg:col-span-3 xl:col-span-4 bg-linear-to-r from-blue-900 to-slate-900 text-white border border-blue-950 rounded-lg p-4 sm:p-5 shadow-sm flex flex-col justify-between">
           <div>
@@ -1479,6 +1860,28 @@ export const ReportsView: React.FC = () => {
                 <TableProperties className="w-3.5 h-3.5" />
                 <span>Block × Reason</span>
               </button>
+            )}
+            {isAdmin && (
+              <>
+                <button
+                  onClick={() => setSelectedReportView('operator')}
+                  className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer flex items-center space-x-1 ${
+                    selectedReportView === 'operator' ? 'bg-white text-teal-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Operator Wise</span>
+                </button>
+                <button
+                  onClick={() => setSelectedReportView('operator_remark')}
+                  className={`px-3 py-1 rounded-md font-semibold transition-colors cursor-pointer flex items-center space-x-1 ${
+                    selectedReportView === 'operator_remark' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Operator Remark Wise</span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -1823,6 +2226,194 @@ export const ReportsView: React.FC = () => {
                       </td>
                     </tr>
                   </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* View 5: Operator-wise Summary Table (Admin Only) */}
+        {isAdmin && selectedReportView === 'operator' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-teal-50/70 border border-teal-200 rounded-lg px-3 py-2 text-xs">
+              <div className="flex items-center space-x-2 text-teal-900 font-semibold">
+                <UserCheck className="w-4 h-4 text-teal-700" />
+                <span>ऑपरेटर-वार प्रगति तालिका ({operatorReportData.length} ऑपरेटर)</span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={handlePreviewOperatorExcel}
+                  disabled={operatorReportData.length === 0}
+                  className="inline-flex items-center space-x-1 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  onClick={handlePreviewOperatorPDF}
+                  disabled={operatorReportData.length === 0}
+                  className="inline-flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {operatorReportData.length === 0 ? (
+              <div className="text-center py-8 text-slate-400 text-xs">
+                कोई ऑपरेटर रिकॉर्ड उपलब्ध नहीं है।
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse min-w-[750px]">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold">
+                      <th className="py-2.5 px-3">क्र.</th>
+                      <th className="py-2.5 px-3">Operator Name</th>
+                      <th className="py-2.5 px-3">ID</th>
+                      <th className="py-2.5 px-3">Block</th>
+                      <th className="py-2.5 px-3">Clusters</th>
+                      <th className="py-2.5 px-3 text-right">Total</th>
+                      <th className="py-2.5 px-3 text-right">रिमार्क पूर्ण</th>
+                      <th className="py-2.5 px-3 text-right">रिमार्क लंबित</th>
+                      <th className="py-2.5 px-3 text-right">Completion %</th>
+                      <th className="py-2.5 px-3 text-right">विवरण</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {operatorReportData.map((op, idx) => (
+                      <tr key={op.operatorId} className="hover:bg-teal-50/40 transition-colors">
+                        <td className="py-2.5 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-900">{op.operatorName}</td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">{op.operatorId}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{op.block}</td>
+                        <td className="py-2.5 px-3 text-slate-600 max-w-[180px] truncate" title={op.clusters}>
+                          {op.clusters}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-slate-800 tabular-nums">
+                          {op.totalStudents.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-teal-700 tabular-nums">
+                          {op.remarkCompleted.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-rose-700 tabular-nums">
+                          {op.remarkPending.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums">
+                          {op.completionRate}%
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => handlePreviewOperatorStudentsExcel(op)}
+                            className="inline-flex items-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                          >
+                            <FileSpreadsheet className="w-3 h-3" />
+                            <span>Excel</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* View 6: Operator Remark-wise Summary Table (Admin Only) */}
+        {isAdmin && selectedReportView === 'operator_remark' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-200 rounded-lg px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-indigo-900 font-semibold">
+                <MessageSquare className="w-4 h-4 text-indigo-700" />
+                <span>ऑपरेटर रिमार्क-वार रिपोर्ट</span>
+                <span className="bg-teal-100 text-teal-900 px-2 py-0.5 rounded text-[11px]">
+                  पूर्ण: {operatorRemarkStats.completed.toLocaleString('en-IN')}
+                </span>
+                <span className="bg-rose-100 text-rose-900 px-2 py-0.5 rounded text-[11px]">
+                  लंबित: {operatorRemarkStats.pending.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={handlePreviewOperatorRemarkExcel}
+                  disabled={operatorRemarkReportData.length === 0}
+                  className="inline-flex items-center space-x-1 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  onClick={handlePreviewOperatorRemarkPDF}
+                  disabled={operatorRemarkReportData.length === 0}
+                  className="inline-flex items-center space-x-1 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
+              </div>
+            </div>
+
+            {operatorRemarkReportData.length === 0 ? (
+              <div className="text-center py-8 text-slate-400 text-xs">
+                अभी तक कोई ऑपरेटर रिमार्क दर्ज नहीं किया गया है।
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold">
+                      <th className="py-2.5 px-3">क्र.</th>
+                      <th className="py-2.5 px-3">Operator Remark (ऑपरेटर रिमार्क)</th>
+                      <th className="py-2.5 px-3 text-right">Student Count</th>
+                      <th className="py-2.5 px-3 text-right">Share %</th>
+                      <th className="py-2.5 px-3 text-right">APAAR बन गई</th>
+                      <th className="py-2.5 px-3 text-right">सर्वे पूर्ण</th>
+                      <th className="py-2.5 px-3 text-right">Reports (डाउनलोड)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {operatorRemarkReportData.map((r, idx) => (
+                      <tr key={r.remark} className="hover:bg-indigo-50/40 transition-colors">
+                        <td className="py-2.5 px-3 text-slate-400 tabular-nums">{idx + 1}</td>
+                        <td
+                          onClick={() => handlePreviewOperatorRemarkStudentsExcel(r.remark, r.students)}
+                          className="py-2.5 px-3 font-semibold text-slate-900 hover:text-indigo-700 cursor-pointer"
+                        >
+                          {r.remark}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-bold text-indigo-800 tabular-nums">
+                          {r.count.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums">{r.percentage}%</td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-emerald-700 tabular-nums">
+                          {r.apaarGenerated.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-semibold text-blue-700 tabular-nums">
+                          {r.surveyCompleted.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end space-x-1.5">
+                            <button
+                              onClick={() => handlePreviewOperatorRemarkStudentsExcel(r.remark, r.students)}
+                              className="inline-flex items-center space-x-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                            >
+                              <FileSpreadsheet className="w-3 h-3" />
+                              <span>Excel</span>
+                            </button>
+                            <button
+                              onClick={() => handlePreviewOperatorRemarkStudentsPDF(r.remark, r.students)}
+                              className="inline-flex items-center space-x-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>PDF</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             )}

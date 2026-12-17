@@ -147,15 +147,15 @@ export const StudentListView: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Status Filter Tabs (Only Pending, Completed, All) */}
+      {/* Quick Status Filter Tabs (Only Pending, Completed, All, Operator Remark) */}
       <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap">
         <button
           onClick={() => {
-            setActiveFilters((prev) => ({ ...prev, surveyStatus: '' }));
+            setActiveFilters((prev) => ({ ...prev, surveyStatus: '', apaarStatus: '', operatorRemarkStatus: '' }));
             setCurrentPage(1);
           }}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${
-            activeFilters.surveyStatus === '' 
+            activeFilters.surveyStatus === '' && !activeFilters.apaarStatus && !activeFilters.operatorRemarkStatus
               ? 'bg-blue-900 text-white border-blue-900 shadow-2xs' 
               : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
           }`}
@@ -165,7 +165,7 @@ export const StudentListView: React.FC = () => {
 
         <button
           onClick={() => {
-            setActiveFilters((prev) => ({ ...prev, apaarStatus: prev.apaarStatus === 'YES' ? '' : 'YES', surveyStatus: '' }));
+            setActiveFilters((prev) => ({ ...prev, apaarStatus: prev.apaarStatus === 'YES' ? '' : 'YES', surveyStatus: '', operatorRemarkStatus: '' }));
             setCurrentPage(1);
           }}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
@@ -184,18 +184,18 @@ export const StudentListView: React.FC = () => {
 
         <button
           onClick={() => {
-            setActiveFilters((prev) => ({ ...prev, surveyStatus: 'PENDING', apaarStatus: '' }));
+            setActiveFilters((prev) => ({ ...prev, surveyStatus: 'PENDING', apaarStatus: '', operatorRemarkStatus: '' }));
             setCurrentPage(1);
           }}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
-            activeFilters.surveyStatus === 'PENDING' && !activeFilters.apaarStatus
+            activeFilters.surveyStatus === 'PENDING' && !activeFilters.apaarStatus && !activeFilters.operatorRemarkStatus
               ? 'bg-amber-600 text-white border-amber-600 shadow-2xs ring-2 ring-amber-300' 
               : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-50'
           }`}
         >
           <span>⏳ केवल लंबित छात्र (Pending)</span>
           <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-            activeFilters.surveyStatus === 'PENDING' && !activeFilters.apaarStatus ? 'bg-amber-800 text-amber-100' : 'bg-amber-100 text-amber-900'
+            activeFilters.surveyStatus === 'PENDING' && !activeFilters.apaarStatus && !activeFilters.operatorRemarkStatus ? 'bg-amber-800 text-amber-100' : 'bg-amber-100 text-amber-900'
           }`}>
             {students.filter(s => s.survey_status === 'PENDING').length.toLocaleString('en-IN')}
           </span>
@@ -203,20 +203,68 @@ export const StudentListView: React.FC = () => {
 
         <button
           onClick={() => {
-            setActiveFilters((prev) => ({ ...prev, surveyStatus: 'SURVEY COMPLETED', apaarStatus: '' }));
+            setActiveFilters((prev) => ({ ...prev, surveyStatus: 'SURVEY COMPLETED', apaarStatus: '', operatorRemarkStatus: '' }));
             setCurrentPage(1);
           }}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
-            activeFilters.surveyStatus === 'SURVEY COMPLETED' && !activeFilters.apaarStatus
+            activeFilters.surveyStatus === 'SURVEY COMPLETED' && !activeFilters.apaarStatus && !activeFilters.operatorRemarkStatus
               ? 'bg-blue-700 text-white border-blue-700 shadow-2xs' 
               : 'bg-white text-blue-900 border-blue-300 hover:bg-blue-50'
           }`}
         >
           <span>✓ सर्वे पूर्ण (Completed)</span>
           <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-            activeFilters.surveyStatus === 'SURVEY COMPLETED' && !activeFilters.apaarStatus ? 'bg-blue-900 text-blue-100' : 'bg-blue-100 text-blue-900'
+            activeFilters.surveyStatus === 'SURVEY COMPLETED' && !activeFilters.apaarStatus && !activeFilters.operatorRemarkStatus ? 'bg-blue-900 text-blue-100' : 'bg-blue-100 text-blue-900'
           }`}>
             {students.filter(s => s.survey_status === 'SURVEY COMPLETED').length.toLocaleString('en-IN')}
+          </span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveFilters((prev) => ({
+              ...prev,
+              operatorRemarkStatus: prev.operatorRemarkStatus === 'COMPLETED' ? '' : 'COMPLETED',
+              surveyStatus: '',
+              apaarStatus: '',
+            }));
+            setCurrentPage(1);
+          }}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+            activeFilters.operatorRemarkStatus === 'COMPLETED'
+              ? 'bg-teal-700 text-white border-teal-700 shadow-2xs ring-2 ring-teal-300'
+              : 'bg-white text-teal-900 border-teal-300 hover:bg-teal-50'
+          }`}
+        >
+          <span>✓ ऑपरेटर रिमार्क पूर्ण</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+            activeFilters.operatorRemarkStatus === 'COMPLETED' ? 'bg-teal-900 text-teal-100' : 'bg-teal-100 text-teal-900'
+          }`}>
+            {students.filter(s => Boolean(s.operator_remark && s.operator_remark.trim())).length.toLocaleString('en-IN')}
+          </span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveFilters((prev) => ({
+              ...prev,
+              operatorRemarkStatus: prev.operatorRemarkStatus === 'PENDING' ? '' : 'PENDING',
+              surveyStatus: '',
+              apaarStatus: '',
+            }));
+            setCurrentPage(1);
+          }}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+            activeFilters.operatorRemarkStatus === 'PENDING'
+              ? 'bg-rose-600 text-white border-rose-600 shadow-2xs ring-2 ring-rose-300'
+              : 'bg-white text-rose-900 border-rose-300 hover:bg-rose-50'
+          }`}
+        >
+          <span>⏳ ऑपरेटर रिमार्क लंबित</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+            activeFilters.operatorRemarkStatus === 'PENDING' ? 'bg-rose-800 text-rose-100' : 'bg-rose-100 text-rose-900'
+          }`}>
+            {students.filter(s => !s.operator_remark || !s.operator_remark.trim()).length.toLocaleString('en-IN')}
           </span>
         </button>
       </div>
@@ -254,6 +302,7 @@ export const StudentListView: React.FC = () => {
               activeFilters.className,
               activeFilters.surveyStatus,
               activeFilters.reason,
+              activeFilters.operatorRemarkStatus,
             ].filter(Boolean).length > 0 && (
               <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.2 rounded-full">
                 {[
@@ -263,6 +312,7 @@ export const StudentListView: React.FC = () => {
                   activeFilters.className,
                   activeFilters.surveyStatus,
                   activeFilters.reason,
+                  activeFilters.operatorRemarkStatus,
                 ].filter(Boolean).length} Active
               </span>
             )}
@@ -276,6 +326,7 @@ export const StudentListView: React.FC = () => {
               activeFilters.className,
               activeFilters.surveyStatus,
               activeFilters.reason,
+              activeFilters.operatorRemarkStatus,
             ].filter(Boolean).length > 0 && (
               <button
                 onClick={resetFilters}
