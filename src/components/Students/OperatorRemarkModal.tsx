@@ -48,7 +48,7 @@ function parseExistingRemark(rawRemark?: string): {
   }
 
   return {
-    selected,
+    selected: selected.slice(0, 1),
     note: remainingParts.join(' | '),
   };
 }
@@ -82,9 +82,7 @@ export const OperatorRemarkModal: React.FC<OperatorRemarkModalProps> = ({
   }, [student.id, student.operator_remark]);
 
   const toggleOption = (option: string) => {
-    setSelectedOptions((prev) =>
-      prev.includes(option) ? prev.filter((item) => item !== option) : [...prev, option]
-    );
+    setSelectedOptions((prev) => (prev.includes(option) ? [] : [option]));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -239,6 +237,8 @@ export const OperatorRemarkModal: React.FC<OperatorRemarkModalProps> = ({
                 <UserCheck className="w-4 h-4 text-teal-700 shrink-0" />
                 <span>
                   Operator: <strong>{currentUser?.name}</strong> (ID: <strong className="font-mono">{currentUser?.operatorId}</strong>)
+                  {currentUser?.blockName ? ` • ${currentUser.blockName}` : ''}
+                  {currentUser?.clusterName ? ` (${currentUser.clusterName})` : ''}
                 </span>
               </div>
             </div>
@@ -264,7 +264,7 @@ export const OperatorRemarkModal: React.FC<OperatorRemarkModalProps> = ({
                     >
                       <span className="leading-snug">{option}</span>
                       <span
-                        className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border ${
                           isSelected
                             ? 'bg-white text-teal-700 border-white'
                             : 'bg-slate-50 border-slate-300'

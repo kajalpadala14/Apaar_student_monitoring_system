@@ -562,7 +562,7 @@ function getColumnMapping(headers) {
 }
 
 /**
- * "Operators" शीट से सभी ऑपरेटर Name और ID पढ़ता है
+ * "Operators" शीट से सभी ऑपरेटर विवरण (S.NO., BLOCK NAME, CLUSTER NAME, OPERATOR NAME, User ID) पढ़ता है
  */
 function getOperatorsList(ss) {
   var sheet = ss.getSheetByName("Operators") || ss.getSheetByName("operators");
@@ -585,21 +585,82 @@ function getOperatorsList(ss) {
     return { success: true, operators: [] };
   }
 
-  var headers = data[0].map(function(h) { return String(h).trim().toLowerCase(); });
-  var nameIdx = 0;
-  var idIdx = 1;
-
-  for (var i = 0; i < headers.length; i++) {
-    if (headers[i] === "name" || headers[i].indexOf("name") !== -1) nameIdx = i;
-    else if (headers[i] === "id" || headers[i].indexOf("id") !== -1) idIdx = i;
+  // शीर्षक पंक्ति (Title banner जैसे Row 1) को छोड़कर वास्तविक Header Row खोजें
+  var headerRowIdx = 0;
+  var maxScanRows = Math.min(5, data.length);
+  for (var rowScan = 0; rowScan < maxScanRows; rowScan++) {
+    var normalizedRow = data[rowScan].map(function(cell) {
+      return String(cell).replace(/\s+/g, " ").trim().toLowerCase();
+    });
+    var hasOpHeader = normalizedRow.some(function(h) {
+      return h === "operator name" || h === "user id" || h === "operator id" || h === "block name" || h === "cluster name";
+    });
+    var hasBasicHeader = normalizedRow.some(function(h) { return h === "name"; }) &&
+      normalizedRow.some(function(h) { return h === "id"; });
+    if (hasOpHeader || hasBasicHeader) {
+      headerRowIdx = rowScan;
+      break;
+    }
   }
 
+  var headers = data[headerRowIdx].map(function(h) {
+    return String(h).replace(/\s+/g, " ").trim().toLowerCase();
+  });
+
+  var sNoIdx = -1;
+  var blockIdx = -1;
+  var clusterIdx = -1;
+  var nameIdx = -1;
+  var idIdx = -1;
+
+  for (var i = 0; i < headers.length; i++) {
+    var h = headers[i];
+    if (!h) continue;
+    if (h === "s.no." || h === "s.no" || h === "sno" || h === "sr.no" || h === "sr no") {
+      sNoIdx = i;
+    } else if (h === "block name" || h === "block" || h.indexOf("block") !== -1) {
+      blockIdx = i;
+    } else if (h === "cluster name" || h === "cluster" || h.indexOf("cluster") !== -1 || h.indexOf("sankul") !== -1) {
+      clusterIdx = i;
+    } else if (h === "operator name" || h === "name") {
+      nameIdx = i;
+    } else if (h === "user id" || h === "operator id" || h === "station id" || h === "id") {
+      idIdx = i;
+    }
+  }
+
+  // Fallback अगर exact match न मिले
+  if (nameIdx === -1) {
+    for (var j = 0; j < headers.length; j++) {
+      if (headers[j].indexOf("name") !== -1 && headers[j].indexOf("block") === -1 && headers[j].indexOf("cluster") === -1) {
+        nameIdx = j;
+        break;
+      }
+    }
+  }
+  if (idIdx === -1) {
+    for (var k = 0; k < headers.length; k++) {
+      if (headers[k].indexOf("id") !== -1) {
+        idIdx = k;
+        break;
+      }
+    }
+  }
+  if (nameIdx === -1) nameIdx = 0;
+  if (idIdx === -1) idIdx = 1;
+
   var operators = [];
-  for (var r = 1; r < data.length; r++) {
+  for (var r = headerRowIdx + 1; r < data.length; r++) {
     var name = String(data[r][nameIdx] || "").trim();
     var id = String(data[r][idIdx] || "").trim();
     if (!name || !id) continue;
-    operators.push({ name: name, id: id });
+    operators.push({
+      sNo: sNoIdx !== -1 ? String(data[r][sNoIdx] || "").trim() : "",
+      blockName: blockIdx !== -1 ? String(data[r][blockIdx] || "").trim() : "",
+      clusterName: clusterIdx !== -1 ? String(data[r][clusterIdx] || "").trim() : "",
+      name: name,
+      id: id
+    });
   }
 
   return { success: true, count: operators.length, operators: operators };

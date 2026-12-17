@@ -7,6 +7,8 @@ import {
   findSchoolByUdise,
   extractClusterId,
   findClusterById,
+  findOperatorByStationId,
+  normalizeClusterName,
   validateOperatorCredentials,
 } from './auth';
 import { CurrentUser, Student } from '../types/student';
@@ -220,6 +222,63 @@ describe('auth utilities', () => {
       expect(user?.operatorId).toBe('OP-101');
 
       expect(validateOperatorCredentials('Operator 1', 'OP001', sheetOperators)).toBeNull();
+    });
+
+    it('aggregates blockName and clusterNames when operator appears in multiple clusters and supports optional block/cluster filtering', () => {
+      const sheetOperators = [
+        { sNo: '1', blockName: 'DANTEWADA', clusterName: 'AAWRABHATA', name: 'Sonu Yadav', id: '48001' },
+        { sNo: '5', blockName: 'DANTEWADA', clusterName: 'BALOOD', name: 'Sonu Yadav', id: '48001' },
+        { sNo: '2', blockName: 'DANTEWADA', clusterName: 'BACHELI', name: 'Kabita Karma', id: '48111' },
+      ];
+
+      const userAllClusters = validateOperatorCredentials('sonu yadav', '48001', sheetOperators);
+      expect(userAllClusters).not.toBeNull();
+      expect(userAllClusters?.blockName).toBe('DANTEWADA');
+      expect(userAllClusters?.clusterName).toBe('AAWRABHATA, BALOOD');
+      expect(userAllClusters?.clusterNames).toEqual(['AAWRABHATA', 'BALOOD']);
+
+      const userFilteredCluster = validateOperatorCredentials(
+        'Sonu Yadav',
+        '48001',
+        sheetOperators,
+        'DANTEWADA',
+        'BALOOD'
+      );
+      expect(userFilteredCluster?.clusterName).toBe('BALOOD');
+      expect(userFilteredCluster?.clusterNames).toEqual(['BALOOD']);
+
+      expect(
+        validateOperatorCredentials('Sonu Yadav', '48001', sheetOperators, 'GEEDAM', 'BALOOD')
+      ).toBeNull();
+    });
+  });
+
+  describe('findOperatorByStationId & normalizeClusterName', () => {
+    it('authenticates operator using Station ID alone and aggregates allotted clusters', () => {
+      const sheetOperators = [
+        { sNo: '1', blockName: 'DANTEWADA', clusterName: 'AAWRABHATA', name: 'Sonu Yadav', id: '48001' },
+        { sNo: '5', blockName: 'DANTEWADA', clusterName: 'BALOOD', name: 'Sonu Yadav', id: '48001' },
+        { sNo: '12', blockName: 'DANTEWADA', clusterName: 'DANTEWADA', name: 'Sonu Yadav', id: '48001' },
+        { sNo: '2', blockName: 'DANTEWADA', clusterName: 'BACHELI', name: 'Kabita Karma', id: '48111' },
+      ];
+
+      const user = findOperatorByStationId('  48001  ', sheetOperators);
+      expect(user).not.toBeNull();
+      expect(user?.role).toBe('OPERATOR_USER');
+      expect(user?.name).toBe('Sonu Yadav');
+      expect(user?.operatorId).toBe('48001');
+      expect(user?.blockName).toBe('DANTEWADA');
+      expect(user?.clusterNames).toEqual(['AAWRABHATA', 'BALOOD', 'DANTEWADA']);
+
+      expect(findOperatorByStationId('99999', sheetOperators)).toBeNull();
+      expect(findOperatorByStationId('', sheetOperators)).toBeNull();
+    });
+
+    it('normalizes cluster names with trailing numeric IDs to match sheet cluster names', () => {
+      expect(normalizeClusterName('AAWRABHATA(2216220026)')).toBe('AAWRABHATA');
+      expect(normalizeClusterName('BADEGUDRA (2216150009)')).toBe('BADEGUDRA');
+      expect(normalizeClusterName('BACHELI-02(2216220016)')).toBe('BACHELI-02');
+      expect(normalizeClusterName('GODRE')).toBe('GODRE');
     });
   });
 });

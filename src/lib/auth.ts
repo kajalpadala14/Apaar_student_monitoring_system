@@ -119,42 +119,114 @@ export function findClusterById(clusterInput: string, allStudents: Student[]): C
 export interface OperatorCredential {
   id: string;
   name: string;
+  sNo?: string;
+  blockName?: string;
+  clusterName?: string;
 }
 
 /**
- * Authorized Operator credentials (Name + Operator ID).
+ * Normalize cluster/sankul name by stripping trailing numeric ID like "(2216220026)"
+ * and collapsing whitespace so Operators sheet names match student sankul_name values.
+ */
+export function normalizeClusterName(clusterValue: string): string {
+  return String(clusterValue || '')
+    .replace(/\(\s*\d+\s*\)\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+/**
+ * Authorized Operator credentials (Name + Station/User ID + Block + Cluster).
  * Update this list with the official operator names and IDs.
  */
 export const AUTHORIZED_OPERATORS: OperatorCredential[] = [
   { id: 'OP001', name: 'Operator 1' },
 ];
 
+function buildOperatorUser(matches: OperatorCredential[]): CurrentUser {
+  const uniqueBlocks = Array.from(
+    new Set(matches.map((op) => (op.blockName || '').trim()).filter(Boolean))
+  );
+  const uniqueClusters = Array.from(
+    new Set(matches.map((op) => (op.clusterName || '').trim()).filter(Boolean))
+  );
+
+  return {
+    role: 'OPERATOR_USER',
+    name: matches[0].name.trim(),
+    operatorId: matches[0].id.trim(),
+    ...(uniqueBlocks.length > 0 ? { blockName: uniqueBlocks.join(', ') } : {}),
+    ...(uniqueClusters.length > 0
+      ? { clusterName: uniqueClusters.join(', '), clusterNames: uniqueClusters }
+      : {}),
+  };
+}
+
 /**
- * Validate Operator credentials by Name and Operator ID against Google Sheet list (or fallback list)
+ * Authenticate Operator solely by Station ID (User ID) against Google Sheet list
+ */
+export function findOperatorByStationId(
+  stationId: string,
+  operatorsList?: OperatorCredential[]
+): CurrentUser | null {
+  const cleanId = stationId.trim();
+  if (!cleanId) return null;
+
+  const sourceList =
+    operatorsList && operatorsList.length > 0 ? operatorsList : AUTHORIZED_OPERATORS;
+
+  const matches = sourceList.filter(
+    (op) => op.id.trim().toLowerCase() === cleanId.toLowerCase()
+  );
+
+  if (matches.length === 0) return null;
+  return buildOperatorUser(matches);
+}
+
+/**
+ * Validate Operator credentials by Name and Operator/Station ID (and optional Block/Cluster)
+ * against Google Sheet list (or fallback list)
  */
 export function validateOperatorCredentials(
   name: string,
   operatorId: string,
-  operatorsList?: OperatorCredential[]
+  operatorsList?: OperatorCredential[],
+  blockName?: string,
+  clusterName?: string
 ): CurrentUser | null {
   const cleanName = name.trim();
   const cleanId = operatorId.trim();
+  const cleanBlock = blockName?.trim() || '';
+  const cleanCluster = clusterName?.trim() || '';
   if (!cleanName || !cleanId) return null;
 
   const sourceList =
     operatorsList && operatorsList.length > 0 ? operatorsList : AUTHORIZED_OPERATORS;
 
-  const match = sourceList.find(
+  let matches = sourceList.filter(
     (op) =>
       op.id.trim().toLowerCase() === cleanId.toLowerCase() &&
       op.name.trim().toLowerCase() === cleanName.toLowerCase()
   );
 
-  if (!match) return null;
+  if (matches.length === 0) return null;
 
-  return {
-    role: 'OPERATOR_USER',
-    name: match.name.trim(),
-    operatorId: match.id.trim(),
-  };
+  if (cleanBlock) {
+    const blockMatches = matches.filter(
+      (op) => (op.blockName || '').trim().toLowerCase() === cleanBlock.toLowerCase()
+    );
+    if (blockMatches.length === 0) return null;
+    matches = blockMatches;
+  }
+
+  if (cleanCluster) {
+    const clusterMatches = matches.filter(
+      (op) => (op.clusterName || '').trim().toLowerCase() === cleanCluster.toLowerCase()
+    );
+    if (clusterMatches.length === 0) return null;
+    matches = clusterMatches;
+  }
+
+  return buildOperatorUser(matches);
 }

@@ -90,7 +90,7 @@ const MainLayout: React.FC = () => {
               : currentUser.role === 'CLUSTER_USER'
               ? `Cluster Coordinator View &bull; Cluster ID: ${currentUser.clusterId || ''} &bull; ${currentUser.clusterName || ''}`
               : currentUser.role === 'OPERATOR_USER'
-              ? `Operator Portal View &bull; Operator ID: ${currentUser.operatorId || ''} &bull; ${currentUser.name || ''}`
+              ? `Operator Portal View \u2022 Station ID: ${currentUser.operatorId || ''} \u2022 ${currentUser.name || ''}${currentUser.blockName ? ` \u2022 Block: ${currentUser.blockName}` : ''}${currentUser.clusterName ? ` \u2022 Cluster: ${currentUser.clusterName}` : ''}`
               : `School Portal View &bull; UDISE: ${currentUser.udiseCode || ''} &bull; ${currentUser.schoolName || ''}`}
           </p>
         </div>

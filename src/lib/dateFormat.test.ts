@@ -16,6 +16,23 @@ describe('formatDobToDDMMYYYY', () => {
     expect(formatDobToDDMMYYYY('2014-05-10')).toBe('10/05/2014');
   });
 
+  it('converts ISO UTC timestamps from Google Sheets in IST without off-by-one day', () => {
+    expect(formatDobToDDMMYYYY('2014-05-09T18:30:00.000Z')).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY('2013-08-17T18:30:00.000Z')).toBe('18/08/2013');
+    expect(formatDobToDDMMYYYY('2014-05-10T00:00:00+05:30')).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY(new Date('2014-05-09T18:30:00.000Z'))).toBe('10/05/2014');
+  });
+
+  it('converts Excel serial numbers and additional date formats to DD/MM/YYYY', () => {
+    expect(formatDobToDDMMYYYY(41769)).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY('41769')).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY('2014/05/10')).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY('10/05/2014 00:00:00')).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY('05/19/2014')).toBe('19/05/2014');
+    expect(formatDobToDDMMYYYY('10-May-2014')).toBe('10/05/2014');
+    expect(formatDobToDDMMYYYY('May 10, 2014')).toBe('10/05/2014');
+  });
+
   it('handles empty or nullish values safely', () => {
     expect(formatDobToDDMMYYYY('')).toBe('');
     expect(formatDobToDDMMYYYY('   ')).toBe('');

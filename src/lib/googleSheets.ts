@@ -134,7 +134,7 @@ export async function saveToGoogleSheet(
 }
 
 /**
- * Fetch authorized Operators (Name + ID) from the "Operators" tab in Google Sheet
+ * Fetch authorized Operators (S.No, Block, Cluster, Name, User ID) from the "Operators" tab in Google Sheet
  */
 export async function fetchOperatorsFromGoogleSheet(customUrl?: string): Promise<OperatorCredential[]> {
   const url = customUrl || getGoogleScriptUrl();
@@ -146,10 +146,29 @@ export async function fetchOperatorsFromGoogleSheet(customUrl?: string): Promise
     const data = await res.json();
     if (data.success && Array.isArray(data.operators)) {
       return data.operators
-        .map((op: any) => ({
-          name: String(op.name || op.Name || '').trim(),
-          id: String(op.id || op.ID || '').trim(),
-        }))
+        .map((op: any) => {
+          const sNo = String(op.sNo || op.sno || op['S.NO.'] || '').trim();
+          const blockName = String(
+            op.blockName || op.block_name || op['BLOCK NAME'] || op.block || ''
+          ).trim();
+          const clusterName = String(
+            op.clusterName || op.cluster_name || op['CLUSTER NAME'] || op.cluster || ''
+          ).trim();
+          const name = String(
+            op.name || op.Name || op.operatorName || op['OPERATOR NAME'] || ''
+          ).trim();
+          const id = String(
+            op.id || op.ID || op.userId || op['User ID'] || op.operatorId || ''
+          ).trim();
+
+          return {
+            ...(sNo ? { sNo } : {}),
+            ...(blockName ? { blockName } : {}),
+            ...(clusterName ? { clusterName } : {}),
+            name,
+            id,
+          };
+        })
         .filter((op: OperatorCredential) => op.name.length > 0 && op.id.length > 0);
     }
     return [];

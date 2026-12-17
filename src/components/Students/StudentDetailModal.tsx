@@ -437,9 +437,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
   };
 
   const toggleOperatorOption = (option: string) => {
-    setSelectedOperatorOptions((prev) =>
-      prev.includes(option) ? prev.filter((item) => item !== option) : [...prev, option]
-    );
+    setSelectedOperatorOptions((prev) => (prev.includes(option) ? [] : [option]));
   };
 
   const handleSaveOperatorRemark = async (autoAdvance = false) => {
@@ -1124,6 +1122,8 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                 </div>
                 <span className="text-[11px] text-teal-800 font-medium">
                   Operator: <strong>{currentUser?.name}</strong> ({currentUser?.operatorId})
+                  {currentUser?.blockName ? ` • ${currentUser.blockName}` : ''}
+                  {currentUser?.clusterName ? ` (${currentUser.clusterName})` : ''}
                 </span>
               </div>
 
@@ -1144,7 +1144,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                     >
                       <span className="leading-snug">{option}</span>
                       <span
-                        className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border ${
                           isSelected
                             ? 'bg-white text-teal-700 border-white'
                             : 'bg-slate-50 border-slate-300'
@@ -1211,29 +1211,15 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
             </button>
             
             {isOperatorMode ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleSaveOperatorRemark(false)}
-                  disabled={isSaving}
-                  className="flex-1 sm:flex-none bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white text-xs font-bold px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-lg shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{isSaving ? 'सहेजा जा रहा है...' : 'Save Remark'}</span>
-                </button>
-
-                {hasNext && (
-                  <button
-                    type="button"
-                    onClick={() => handleSaveOperatorRemark(true)}
-                    disabled={isSaving}
-                    className="w-full sm:w-auto bg-teal-900 hover:bg-teal-950 text-white text-xs font-bold px-4 py-2.5 sm:py-2 rounded-lg shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
-                  >
-                    <span>Save &amp; Next</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </>
+              <button
+                type="button"
+                onClick={() => handleSaveOperatorRemark(false)}
+                disabled={isSaving}
+                className="flex-1 sm:flex-none bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white text-xs font-bold px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-lg shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{isSaving ? 'सहेजा जा रहा है...' : 'Save'}</span>
+              </button>
             ) : (
               <>
             {isApaarGenerated === 'NO' && (

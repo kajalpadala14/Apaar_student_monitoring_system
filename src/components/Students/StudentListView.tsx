@@ -601,9 +601,6 @@ export const StudentListView: React.FC = () => {
                 </th>
                 <th className="py-2.5 px-3">Father Name</th>
                 <th className="py-2.5 px-3 font-mono">PEN</th>
-                <th className="py-2.5 px-2 text-center">Aadhaar Provided</th>
-                <th className="py-2.5 px-2 text-center">Aadhaar Verified</th>
-                <th className="py-2.5 px-3">Survey Status</th>
                 <th className="py-2.5 px-3">Reason</th>
                 <th className="py-2.5 px-3 text-center">Action</th>
               </tr>
@@ -611,7 +608,7 @@ export const StudentListView: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {paginatedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-500">
+                  <td colSpan={11} className="py-12 text-center text-slate-500">
                     No students match the current filter and search criteria.
                     <div className="mt-2">
                       <button
@@ -678,41 +675,6 @@ export const StudentListView: React.FC = () => {
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
                         {student.student_pen_number}
-                      </td>
-                      <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                        {student.is_aadhaar_provided ? (
-                          <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                            student.is_aadhaar_provided === 'YES' ? 'bg-emerald-50 text-emerald-700 border border-emerald-300' : 'bg-rose-50 text-rose-700 border border-rose-300'
-                          }`}>
-                            {student.is_aadhaar_provided}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300">-</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                        {student.is_aadhaar_verified ? (
-                          <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                            student.is_aadhaar_verified === 'YES' ? 'bg-blue-50 text-blue-700 border border-blue-300' : 'bg-amber-50 text-amber-700 border border-amber-300'
-                          }`}>
-                            {student.is_aadhaar_verified}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300">-</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                          student.survey_status === 'SURVEY COMPLETED'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                            : student.survey_status === 'FOLLOW-UP REQUIRED'
-                            ? 'bg-amber-50 text-amber-700 border border-amber-300'
-                            : student.survey_status === 'RESOLVED'
-                            ? 'bg-blue-50 text-blue-700 border border-blue-300'
-                            : 'bg-slate-100 text-slate-600 border border-slate-300'
-                        }`}>
-                          {student.survey_status}
-                        </span>
                       </td>
                       <td className="py-2.5 px-3 text-slate-600 max-w-[140px] truncate" title={student.is_apaar_generated === 'YES' ? 'APAAR ID बन गई है' : (student.apaar_pending_reason || '-')}>
                         {student.is_apaar_generated === 'YES' ? (

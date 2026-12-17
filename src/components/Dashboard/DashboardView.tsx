@@ -749,8 +749,8 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* 4. KPI CARDS */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 items-stretch">
+      {/* 3. KPI CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 items-stretch">
         
         {/* Card 1: TOTAL STUDENTS */}
         <div className="bg-white border border-slate-200/90 rounded-xl p-3 sm:p-5 shadow-2xs flex flex-col justify-between transition-all hover:border-slate-300">
@@ -811,81 +811,41 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Card 3: SURVEY COMPLETED */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 sm:p-5 shadow-2xs flex flex-col justify-between transition-all hover:border-slate-300">
+        {/* Card 3: APAAR PENDING (लंबित) */}
+        <div
+          onClick={() => {
+            setActiveFilters((prev) => ({ ...prev, apaarStatus: 'NO', surveyStatus: '' }));
+            setActiveTab('students');
+          }}
+          className="bg-white border-2 border-amber-300 rounded-xl p-3 sm:p-5 shadow-2xs flex flex-col justify-between transition-all hover:border-amber-500 hover:shadow-md cursor-pointer bg-gradient-to-br from-white via-white to-amber-50/50 group"
+          title="क्लिक करें: APAAR Pending वाले सभी विद्यार्थियों की सूची देखें"
+        >
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-xs font-semibold text-blue-700 uppercase tracking-wider truncate mr-1">
-                Survey Completed
+              <span className="text-[10px] sm:text-xs font-extrabold text-amber-800 uppercase tracking-wider truncate mr-1 flex items-center space-x-1 group-hover:text-amber-950">
+                <span>APAAR Pending (लंबित)</span>
               </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50/80 border border-blue-100 text-blue-700 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-            </div>
-            <div className="mt-1.5 sm:mt-2.5">
-              <span className="text-xl sm:text-3xl font-bold tracking-tight text-blue-800 tabular-nums">
-                {stats.surveyCompleted.toLocaleString('en-IN')}
-              </span>
-            </div>
-          </div>
-          <div className="mt-2 pt-1.5 sm:pt-2 border-t border-slate-100 text-[10px] sm:text-xs text-slate-500 flex items-center justify-between">
-            <span className="text-blue-700 font-medium truncate">Verified & Recorded</span>
-            <span className="text-[9px] sm:text-[11px] text-slate-400 hidden xs:inline">सत्यापित</span>
-          </div>
-        </div>
-
-        {/* Card 4: SURVEY PENDING */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-3 sm:p-5 shadow-2xs flex flex-col justify-between transition-all hover:border-slate-300">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-xs font-semibold text-amber-700 uppercase tracking-wider truncate mr-1">
-                Survey Pending
-              </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50/80 border border-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
                 <Clock3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="mt-1.5 sm:mt-2.5">
-              <span className="text-xl sm:text-3xl font-bold tracking-tight text-amber-700 tabular-nums">
-                {stats.surveyPending.toLocaleString('en-IN')}
-              </span>
-            </div>
-          </div>
-          <div className="mt-2 pt-1.5 sm:pt-2 border-t border-slate-100 text-[10px] sm:text-xs text-slate-500 flex items-center justify-between">
-            <span className="text-amber-700 font-medium truncate">Awaiting Action</span>
-            <span className="text-[9px] sm:text-[11px] text-slate-400 hidden xs:inline">लंबित कार्य</span>
-          </div>
-        </div>
-
-        {/* Card 5: SURVEY COMPLETION */}
-        <div className="col-span-2 sm:col-span-1 bg-white border border-slate-200/90 rounded-xl p-3 sm:p-5 shadow-2xs flex flex-col justify-between transition-all hover:border-slate-300">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-xs font-semibold text-purple-700 uppercase tracking-wider truncate mr-1">
-                Survey Completion
-              </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-purple-50/80 border border-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-            </div>
             <div className="mt-1.5 sm:mt-2.5 flex items-baseline justify-between">
-              <span className="text-xl sm:text-3xl font-bold tracking-tight text-purple-800 tabular-nums">
-                {stats.completionRate}%
+              <span className="text-xl sm:text-3xl font-black tracking-tight text-amber-700 tabular-nums">
+                {(stats.apaarPendingCount ?? Math.max(0, stats.totalStudents - (stats.apaarGeneratedCount ?? 0))).toLocaleString('en-IN')}
               </span>
-              <span className="text-[10px] sm:text-xs text-slate-500 font-medium">100%</span>
+              <span className="text-[10px] sm:text-xs font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200">
+                {stats.totalStudents > 0
+                  ? `${(100 - (stats.apaarGeneratedRate ?? 0)).toFixed(1)}%`
+                  : '0%'}
+              </span>
             </div>
           </div>
-          <div className="mt-2 pt-1.5 sm:pt-2 border-t border-slate-100">
-            <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-              <div
-                className="bg-purple-600 h-1.5 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(stats.completionRate, 100)}%` }}
-              ></div>
-            </div>
-            <div className="mt-1 flex justify-between text-[9px] sm:text-[11px] text-slate-400">
-              <span className="truncate">{isSchoolUser ? 'School' : isClusterUser ? 'Cluster' : 'District'}</span>
-              <span className="tabular-nums">{stats.surveyCompleted}/{stats.totalStudents}</span>
-            </div>
+          <div className="mt-2 pt-1.5 sm:pt-2 border-t border-amber-100 text-[10px] sm:text-xs text-amber-800 flex items-center justify-between">
+            <span className="truncate font-semibold flex items-center space-x-1">
+              <span>छात्र देखें</span>
+              <span>&rarr;</span>
+            </span>
+            <span className="text-[9px] sm:text-[11px] text-amber-600 hidden xs:inline">APAAR ID शेष</span>
           </div>
         </div>
 

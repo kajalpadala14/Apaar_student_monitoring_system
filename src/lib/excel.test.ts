@@ -91,6 +91,8 @@ describe('excel utility', () => {
           'विद्यार्थी का नाम (मार्कशीट के अनुसार)': 'Ramesh',
           'विद्यार्थी का नाम (आधार के अनुसार)': 'Ramesh Patel',
           'Name Match Status (नाम मिलान स्थिति)': 'Mismatch',
+          'विद्यार्थी का जन्मतिथि (मार्कशीट के अनुसार)': '10/05/2015',
+          'विद्यार्थी का जन्मतिथि (आधार के अनुसार)': '12/05/2015',
           'DOB Match Status (जन्मतिथि मिलान स्थिति)': 'Mismatch',
           'सर्वे स्थिति (Status)': 'FOLLOW-UP REQUIRED',
           'सर्वे दिनांक': '2026-09-28',
@@ -101,6 +103,35 @@ describe('excel utility', () => {
         expect.any(Object),
         expect.stringMatching(/^Dantewada_Survey_\d{4}-\d{2}-\d{2}\.xlsx$/)
       );
+    });
+
+    it('normalizes UTC ISO timestamps, JS Date strings, and Excel serials to DD/MM/YYYY on export', () => {
+      const mixedDobStudents: Student[] = [
+        {
+          ...mockStudents[0],
+          dob_marksheet: '2014-05-09T18:30:00.000Z',
+          dob_aadhaar: 'Sat May 10 2014 05:30:00 GMT+0530 (India Standard Time)',
+        },
+        {
+          ...mockStudents[0],
+          id: 'STU-002',
+          dob_marksheet: '41769',
+          dob_aadhaar: '2014/05/10',
+        },
+      ];
+
+      exportStudentDetailedReport(mixedDobStudents, 'DOB_Check');
+
+      expect(XLSX.utils.json_to_sheet).toHaveBeenCalledWith([
+        expect.objectContaining({
+          'विद्यार्थी का जन्मतिथि (मार्कशीट के अनुसार)': '10/05/2014',
+          'विद्यार्थी का जन्मतिथि (आधार के अनुसार)': '10/05/2014',
+        }),
+        expect.objectContaining({
+          'विद्यार्थी का जन्मतिथि (मार्कशीट के अनुसार)': '10/05/2014',
+          'विद्यार्थी का जन्मतिथि (आधार के अनुसार)': '10/05/2014',
+        }),
+      ]);
     });
   });
 

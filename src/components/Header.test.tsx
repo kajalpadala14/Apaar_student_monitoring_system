@@ -102,6 +102,8 @@ describe('Header component', () => {
         name: 'Operator 1',
         role: 'OPERATOR_USER',
         operatorId: 'OP001',
+        blockName: 'DANTEWADA',
+        clusterName: 'AAWRABHATA',
       },
       stats: baseStats,
       logout: vi.fn(),
@@ -110,7 +112,7 @@ describe('Header component', () => {
     render(<Header />);
 
     expect(screen.getByText('Operator 1')).toBeInTheDocument();
-    expect(screen.getByText(/Operator ID: OP001/i)).toBeInTheDocument();
+    expect(screen.getByText(/Station ID: OP001\s*•\s*DANTEWADA\s*•\s*AAWRABHATA/i)).toBeInTheDocument();
     expect(screen.getByText('Total Students')).toBeInTheDocument();
   });
 

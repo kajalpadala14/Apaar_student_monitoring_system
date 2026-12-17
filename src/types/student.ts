@@ -10,6 +10,7 @@ export interface CurrentUser {
   blockName?: string;
   clusterId?: string;
   clusterName?: string;
+  clusterNames?: string[];
   operatorId?: string;
 }
 

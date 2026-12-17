@@ -23,8 +23,7 @@ export const LoginPage: React.FC = () => {
   const [adminError, setAdminError] = useState<string | null>(null);
   const [adminLoading, setAdminLoading] = useState(false);
 
-  // Operator Login States
-  const [operatorName, setOperatorName] = useState('');
+  // Operator Login States (Station ID only)
   const [operatorId, setOperatorId] = useState('');
   const [operatorError, setOperatorError] = useState<string | null>(null);
   const [operatorLoading, setOperatorLoading] = useState(false);
@@ -101,16 +100,17 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setOperatorError(null);
 
-    if (!operatorName.trim() || !operatorId.trim()) {
-      setOperatorError('कृपया ऑपरेटर का नाम और ऑपरेटर आईडी दोनों दर्ज करें।');
+    const cleanStationId = operatorId.trim();
+    if (!cleanStationId) {
+      setOperatorError('कृपया अपना Station ID दर्ज करें।');
       return;
     }
 
     setOperatorLoading(true);
     try {
-      const res = await loginAsOperator(operatorName.trim(), operatorId.trim());
+      const res = await loginAsOperator(cleanStationId);
       if (!res.success) {
-        setOperatorError(res.error || 'Invalid Operator credentials');
+        setOperatorError(res.error || 'Invalid Station ID');
       }
     } catch (err: any) {
       setOperatorError(err.message || 'लॉगिन में त्रुटि हुई');
@@ -377,26 +377,8 @@ export const LoginPage: React.FC = () => {
             {activeTab === 'operator' && (
               <form onSubmit={handleOperatorLogin} className="space-y-4">
                 <div>
-                  <label htmlFor="operatorNameInput" className="text-xs font-bold text-slate-700 mb-1 block">
-                    Operator Name (ऑपरेटर का नाम) <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      id="operatorNameInput"
-                      type="text"
-                      value={operatorName}
-                      onChange={(e) => setOperatorName(e.target.value)}
-                      placeholder="अपना पूरा नाम लिखें"
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
-                      autoFocus
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="operatorIdInput" className="text-xs font-bold text-slate-700 mb-1 block">
-                    Operator ID (ऑपरेटर आईडी) <span className="text-rose-500">*</span>
+                  <label htmlFor="operatorIdInput" className="text-xs font-bold text-slate-700 mb-1.5 block">
+                    Station ID (स्टेशन आईडी) <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <IdCard className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -405,12 +387,13 @@ export const LoginPage: React.FC = () => {
                       type="text"
                       value={operatorId}
                       onChange={(e) => setOperatorId(e.target.value)}
-                      placeholder="उदा. OP001"
+                      placeholder="उदा. 48001"
                       className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:bg-white focus:border-blue-600 transition-all"
+                      autoFocus
                     />
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1.5">
-                    केवल अधिकृत ऑपरेटर नाम और आईडी से लॉगिन करें। ऑपरेटर केवल छात्र विवरण देख सकते हैं और अपना रिमार्क जोड़ सकते हैं।
+                    पासवर्ड की आवश्यकता नहीं है। अपना अधिकृत Station ID (जैसे 48001) दर्ज करें — लॉगिन करने पर केवल आपके आवंटित संकुल (Cluster) के स्कूल ही दिखाई देंगे।
                   </p>
                 </div>
 
@@ -420,7 +403,7 @@ export const LoginPage: React.FC = () => {
                     <div>
                       <p className="font-bold">{operatorError}</p>
                       <p className="text-[11px] text-rose-600 mt-0.5">
-                        कृपया अपना सही ऑपरेटर नाम व आईडी दर्ज करें।
+                        कृपया अपना सही Station ID दर्ज करें।
                       </p>
                     </div>
                   </div>

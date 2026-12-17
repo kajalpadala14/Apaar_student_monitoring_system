@@ -80,13 +80,14 @@ describe('Operator role in StudentListView & OperatorRemarkModal', () => {
     const gazetteBtn = screen.getByRole('button', { name: /e-Gazette/i });
     fireEvent.click(gazetteBtn);
 
-    const saveBtn = screen.getByRole('button', { name: /Save Remark/i });
+    expect(screen.queryByRole('button', { name: /Save & Next/i })).not.toBeInTheDocument();
+    const saveBtn = screen.getByRole('button', { name: /^Save$/i });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {
       expect(baseContext.updateOperatorRemark).toHaveBeenCalledWith(
         'STU-OP-1',
-        '10TH MARKSHEET | राजपत्र प्रकाशन (e-Gazette)'
+        'राजपत्र प्रकाशन (e-Gazette)'
       );
     });
   });

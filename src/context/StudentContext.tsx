@@ -12,10 +12,11 @@ import {
   setStoredUser,
   clearStoredUser,
   validateAdminCredentials,
-  validateOperatorCredentials,
+  findOperatorByStationId,
   findSchoolByUdise,
   findClusterById,
   extractClusterId,
+  normalizeClusterName,
   OperatorCredential
 } from '../lib/auth';
 import { getStudentReasonCategory } from '../lib/reasonMatrix';
@@ -42,7 +43,10 @@ interface StudentContextType {
   loginAsSchool: (udiseCode: string) => Promise<{ success: boolean; school?: CurrentUser; error?: string }>;
   loginAsCluster: (clusterId: string) => Promise<{ success: boolean; cluster?: CurrentUser; error?: string }>;
   loginAsAdmin: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
-  loginAsOperator: (name: string, operatorId: string) => Promise<{ success: boolean; operator?: CurrentUser; error?: string }>;
+  operators: OperatorCredential[];
+  loginAsOperator: (
+    stationId: string
+  ) => Promise<{ success: boolean; operator?: CurrentUser; error?: string }>;
   logout: () => void;
   activeTab: 'dashboard' | 'students' | 'reports';
   setActiveTab: (tab: 'dashboard' | 'students' | 'reports') => void;
@@ -346,15 +350,16 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [setCurrentUser]
   );
 
-  // Operator Login by Name and Operator ID (validated against Google Sheet "Operators" tab)
+  // Operator Login by Station ID (validated against Google Sheet "Operators" tab)
   const loginAsOperator = useCallback(
-    async (name: string, operatorId: string): Promise<{ success: boolean; operator?: CurrentUser; error?: string }> => {
-      const cleanName = name.trim();
-      const cleanId = operatorId.trim();
-      if (!cleanName || !cleanId) {
+    async (
+      stationId: string
+    ): Promise<{ success: boolean; operator?: CurrentUser; error?: string }> => {
+      const cleanId = stationId.trim();
+      if (!cleanId) {
         return {
           success: false,
-          error: 'कृपया ऑपरेटर का नाम और ऑपरेटर आईडी दोनों दर्ज करें।',
+          error: 'कृपया अपना Station ID दर्ज करें।',
         };
       }
 
@@ -370,11 +375,11 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
 
-      const matchedOperator = validateOperatorCredentials(cleanName, cleanId, activeOperators);
+      const matchedOperator = findOperatorByStationId(cleanId, activeOperators);
       if (!matchedOperator) {
         return {
           success: false,
-          error: 'अमान्य ऑपरेटर नाम या आईडी (Invalid Operator Name or ID)। कृपया Google Sheet की Operators सूची में अपना नाम व ID जांचें।',
+          error: `अमान्य Station ID (${cleanId})। कृपया Google Sheet की Operators सूची में अपना Station ID जांचें।`,
         };
       }
 
@@ -445,6 +450,29 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const rowClusterId = extractClusterId(rawCluster);
         if (targetClusterId && rowClusterId && rowClusterId === targetClusterId) return true;
         return Boolean(targetClusterName && rawCluster.toLowerCase() === targetClusterName);
+      });
+    }
+
+    if (currentUser.role === 'OPERATOR_USER') {
+      const allottedClusters = (
+        currentUser.clusterNames && currentUser.clusterNames.length > 0
+          ? currentUser.clusterNames
+          : currentUser.clusterName
+          ? currentUser.clusterName.split(',').map((c) => c.trim()).filter(Boolean)
+          : []
+      )
+        .map(normalizeClusterName)
+        .filter(Boolean);
+
+      if (allottedClusters.length === 0) {
+        return rawStudents;
+      }
+
+      const allottedSet = new Set(allottedClusters);
+      return rawStudents.filter((s) => {
+        const rawCluster = String(s.sankul_name || (s as any).cluster_name || '').trim();
+        if (!rawCluster) return false;
+        return allottedSet.has(normalizeClusterName(rawCluster));
       });
     }
 
@@ -763,6 +791,7 @@ export const StudentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         loginAsSchool,
         loginAsCluster,
         loginAsAdmin,
+        operators,
         loginAsOperator,
         logout,
         activeTab,
