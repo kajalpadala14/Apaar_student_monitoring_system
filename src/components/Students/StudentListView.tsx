@@ -476,18 +476,32 @@ export const StudentListView: React.FC = () => {
                 <div key={student.id} className={`p-3.5 space-y-2.5 hover:bg-slate-50 transition-colors ${cardBorderColor}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center space-x-1.5 flex-wrap">
+                      <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
                         <span className="text-[10px] text-slate-400 font-mono">#{sNo}</span>
                         <span className="font-bold text-slate-900 text-sm">
-                          {student.student_name_marksheet}
+                          {student.student_name_marksheet || student.student_name_aadhaar || '-'}
                         </span>
                         {student.name_match_status && (
-                          <span className={`text-[9px] px-1 py-0.2 rounded font-bold ${
+                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${
                             student.name_match_status === 'Match'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
                               : 'bg-rose-50 text-rose-700 border border-rose-300'
                           }`}>
-                            {student.name_match_status}
+                            Name: {student.name_match_status}
+                          </span>
+                        )}
+                        {student.dob_match_status && (
+                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold ${
+                            student.dob_match_status === 'Match'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                              : 'bg-rose-50 text-rose-700 border border-rose-300'
+                          }`}>
+                            DOB: {student.dob_match_status}
+                          </span>
+                        )}
+                        {student.is_aadhaar_provided?.toUpperCase() === 'NO' && (
+                          <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                            No Aadhaar
                           </span>
                         )}
                       </div>
@@ -647,7 +661,7 @@ export const StudentListView: React.FC = () => {
                         {student.section || 'A'}
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
-                        <div className="flex items-center space-x-1.5">
+                        <div className="flex items-center flex-wrap gap-1.5">
                           <button
                             onClick={() => setInspectStudent(student)}
                             className="hover:text-blue-700 hover:underline text-left cursor-pointer"
@@ -657,15 +671,29 @@ export const StudentListView: React.FC = () => {
                                 : 'Click to view complete student profile'
                             }
                           >
-                            {student.student_name_marksheet}
+                            {student.student_name_marksheet || student.student_name_aadhaar || '-'}
                           </button>
                           {student.name_match_status && (
-                            <span className={`text-[9px] px-1 py-0.5 rounded font-bold ${
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
                               student.name_match_status === 'Match'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
                                 : 'bg-rose-50 text-rose-700 border border-rose-300'
                             }`}>
-                              {student.name_match_status}
+                              Name: {student.name_match_status}
+                            </span>
+                          )}
+                          {student.dob_match_status && (
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
+                              student.dob_match_status === 'Match'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                                : 'bg-rose-50 text-rose-700 border border-rose-300'
+                            }`}>
+                              DOB: {student.dob_match_status}
+                            </span>
+                          )}
+                          {student.is_aadhaar_provided?.toUpperCase() === 'NO' && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                              No Aadhaar
                             </span>
                           )}
                         </div>
